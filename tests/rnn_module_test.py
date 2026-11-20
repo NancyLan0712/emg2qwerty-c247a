@@ -1,7 +1,7 @@
 import torch
-from omegaconf import OmegaConf
 
 from emg2qwerty.lightning import RNNCTCModule
+from omegaconf import OmegaConf
 
 DECODER = OmegaConf.create({"_target_": "emg2qwerty.decoder.CTCGreedyDecoder"})
 EMPTY = OmegaConf.create({})
@@ -9,9 +9,16 @@ EMPTY = OmegaConf.create({})
 
 def make(rnn_type="lstm", bidirectional=True):
     return RNNCTCModule(
-        in_features=528, mlp_features=[384], rnn_type=rnn_type, hidden_size=32,
-        num_layers=2, dropout=0.0, bidirectional=bidirectional,
-        optimizer=EMPTY, lr_scheduler=EMPTY, decoder=DECODER,
+        in_features=528,
+        mlp_features=[384],
+        rnn_type=rnn_type,
+        hidden_size=32,
+        num_layers=2,
+        dropout=0.0,
+        bidirectional=bidirectional,
+        optimizer=EMPTY,
+        lr_scheduler=EMPTY,
+        decoder=DECODER,
     ).eval()
 
 
