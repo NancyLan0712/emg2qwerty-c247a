@@ -31,13 +31,9 @@ sys.path.insert(0, str(REPO))
 
 from emg2qwerty import transforms  # noqa: E402
 from emg2qwerty.data import LabelData, WindowedEMGDataset  # noqa: E402
-from emg2qwerty.error_analysis import (  # noqa: E402
-    ERROR_TYPES,
-    ErrorSummary,
-    summarize,
-)
+from emg2qwerty.error_analysis import ERROR_TYPES, ErrorSummary, summarize  # noqa: E402
 from emg2qwerty.hand_map import GROUPS  # noqa: E402
-from emg2qwerty.runs_log import RUNS_CSV, log_run  # noqa: E402
+from emg2qwerty.runs_log import log_run, RUNS_CSV  # noqa: E402
 
 RESULTS = REPO / "results"
 DISPLAY = {" ": "SPACE", "⌫": "BKSP", "⏎": "ENTER", "⇧": "SHIFT"}
@@ -122,13 +118,17 @@ def sec_per_epoch(run_dir: Path) -> float | None:
 
 
 @torch.no_grad()
-def predict(module, cfg: DictConfig, split: str, data_root: Path, batch_size: int,
-            device: torch.device) -> dict[str, list[dict[str, str]]]:
+def predict(
+    module,
+    cfg: DictConfig,
+    split: str,
+    data_root: Path,
+    batch_size: int,
+    device: torch.device,
+) -> dict[str, list[dict[str, str]]]:
     """Per-session lists of {prediction, target} texts, windowed exactly like
     the datamodule does for this split."""
-    transform = transforms.Compose(
-        [instantiate(t) for t in cfg.transforms[split]]
-    )
+    transform = transforms.Compose([instantiate(t) for t in cfg.transforms[split]])
     if split == "val":
         window_length = cfg.datamodule.window_length
         padding = tuple(cfg.datamodule.padding)
@@ -149,7 +149,9 @@ def predict(module, cfg: DictConfig, split: str, data_root: Path, batch_size: in
             jitter=False,
         )
         loader = DataLoader(
-            dataset, batch_size=batch_size, shuffle=False,
+            dataset,
+            batch_size=batch_size,
+            shuffle=False,
             collate_fn=WindowedEMGDataset.collate,
         )
         rows = results.setdefault(session, [])
@@ -181,7 +183,8 @@ def plot_confusion(summary: ErrorSummary, out: Path, title: str) -> None:
     # Rows: target chars seen in this split. Columns: the same chars, plus
     # "deleted" (target char missing from the prediction). Row-normalized.
     chars = sorted(
-        set(summary.matches) | set(summary.deletions)
+        set(summary.matches)
+        | set(summary.deletions)
         | {t for t, _ in summary.substitutions},
         key=lambda c: (c not in DISPLAY, c.lower(), c),
     )
@@ -199,8 +202,9 @@ def plot_confusion(summary: ErrorSummary, out: Path, title: str) -> None:
     fig, ax = plt.subplots(figsize=(size, size * len(chars) / (len(cols) + 1)))
     im = ax.imshow(matrix, cmap="viridis", vmin=0, vmax=1, aspect="auto")
     ax.set_xticks(range(len(cols) + 1))
-    ax.set_xticklabels([DISPLAY.get(c, c) for c in cols] + ["deleted"],
-                       rotation=90, fontsize=7)
+    ax.set_xticklabels(
+        [DISPLAY.get(c, c) for c in cols] + ["deleted"], rotation=90, fontsize=7
+    )
     ax.set_yticks(range(len(chars)))
     ax.set_yticklabels([DISPLAY.get(c, c) for c in chars], fontsize=7)
     ax.set_xlabel("predicted")
@@ -226,8 +230,10 @@ def git_user() -> str | None:
 def main() -> None:
     args = parse_args()
     if args.split == "test" and not args.final_test:
-        sys.exit("The test set is evaluated once, at the end (#14). "
-                 "Pass --final-test if this is that run.")
+        sys.exit(
+            "The test set is evaluated once, at the end (#14). "
+            "Pass --final-test if this is that run."
+        )
 
     ckpt = args.ckpt.resolve()
     run_dir = ckpt.parent.parent
@@ -246,8 +252,14 @@ def main() -> None:
     n_params = sum(p.numel() for p in module.parameters())
     decoder_name = dec_cfg._target_.rsplit(".", 1)[-1]
 
-    preds = predict(module, cfg, args.split, args.data_root.resolve(),
-                    args.batch_size or cfg.batch_size, device)
+    preds = predict(
+        module,
+        cfg,
+        args.split,
+        args.data_root.resolve(),
+        args.batch_size or cfg.batch_size,
+        device,
+    )
     summary = summarize(
         (row["prediction"], row["target"]) for rows in preds.values() for row in rows
     )
@@ -255,37 +267,58 @@ def main() -> None:
     tag = f"{exp_id}_{args.split}" + (f"_{args.decoder}" if args.decoder else "")
     preds_file = RESULTS / "preds" / f"{tag}.json"
     preds_file.parent.mkdir(parents=True, exist_ok=True)
-    preds_file.write_text(json.dumps({
-        "exp_id": exp_id, "split": args.split, "ckpt": str(ckpt),
-        "decoder": decoder_name, "sessions": preds,
-    }, ensure_ascii=False, indent=1))
+    preds_file.write_text(
+        json.dumps(
+            {
+                "exp_id": exp_id,
+                "split": args.split,
+                "ckpt": str(ckpt),
+                "decoder": decoder_name,
+                "sessions": preds,
+            },
+            ensure_ascii=False,
+            indent=1,
+        )
+    )
     fig_file = RESULTS / "figs" / f"{tag}_confusion.png"
     plot_confusion(summary, fig_file, f"{exp_id} {args.split} ({decoder_name})")
 
     print(f"\n{exp_id} on {args.split} ({decoder_name}), {n_params:,} params")
-    print(f"CER {summary.cer:.2f}%  ({summary.errors} errors / "
-          f"{summary.target_chars} target chars)")
+    print(
+        f"CER {summary.cer:.2f}%  ({summary.errors} errors / "
+        f"{summary.target_chars} target chars)"
+    )
     for t in ERROR_TYPES:
-        print(f"  {t:<13} {summary.counts[t]:>6}  {summary.rate(t):6.2f}% of chars"
-              f"  {summary.share(t):5.1f}% of errors")
+        print(
+            f"  {t:<13} {summary.counts[t]:>6}  {summary.rate(t):6.2f}% of chars"
+            f"  {summary.share(t):5.1f}% of errors"
+        )
     print("Per hand (sub/del by target char, ins by predicted char):")
     for g in GROUPS:
         e = summary.errors_by_hand[g]
-        print(f"  {g:<6} CER {summary.hand_cer(g):6.2f}%  over "
-              f"{summary.target_chars_by_hand[g]} chars  "
-              + "  ".join(f"{t[:3]} {e[t]}" for t in ERROR_TYPES))
+        print(
+            f"  {g:<6} CER {summary.hand_cer(g):6.2f}%  over "
+            f"{summary.target_chars_by_hand[g]} chars  "
+            + "  ".join(f"{t[:3]} {e[t]}" for t in ERROR_TYPES)
+        )
     print("Top-10 confusions (true -> predicted):")
     for (t, p), n in summary.top_confusions(10):
         print(f"  {DISPLAY.get(t, t)!s:>5} -> {DISPLAY.get(p, p)!s:<5} {n}")
-    print("Deleted most often: " + ", ".join(
-        f"{DISPLAY.get(c, c)} {n}" for c, n in summary.deletions.most_common(5)))
+    print(
+        "Deleted most often: "
+        + ", ".join(
+            f"{DISPLAY.get(c, c)} {n}" for c, n in summary.deletions.most_common(5)
+        )
+    )
     print(f"\nPredictions: {preds_file.relative_to(REPO)}")
     print(f"Confusion matrix: {fig_file.relative_to(REPO)}")
 
     if args.no_log or args.decoder is not None:
         if args.decoder is not None and not args.no_log:
-            print("runs.csv not updated: --decoder evaluates a different decoder "
-                  "than the run's row describes.")
+            print(
+                "runs.csv not updated: --decoder evaluates a different decoder "
+                "than the run's row describes."
+            )
         return
     fields = dict(
         description=args.description,
@@ -294,13 +327,17 @@ def main() -> None:
         n_params=n_params,
         epochs=cfg.trainer.max_epochs,
         sec_per_epoch=sec_per_epoch(run_dir),
-        ckpt_path=str(ckpt.relative_to(REPO)) if ckpt.is_relative_to(REPO) else str(ckpt),
-        hardware=args.hardware or (
-            torch.cuda.get_device_name(0) if torch.cuda.is_available() else "cpu"),
+        ckpt_path=(
+            str(ckpt.relative_to(REPO)) if ckpt.is_relative_to(REPO) else str(ckpt)
+        ),
+        hardware=args.hardware
+        or (torch.cuda.get_device_name(0) if torch.cuda.is_available() else "cpu"),
         owner=args.owner or git_user(),
         date=date.today().isoformat(),
     )
-    fields["best_val_cer" if args.split == "val" else "test_cer"] = round(summary.cer, 2)
+    fields["best_val_cer" if args.split == "val" else "test_cer"] = round(
+        summary.cer, 2
+    )
     log_run(exp_id, **fields)
     print(f"Logged {exp_id} in {RUNS_CSV.relative_to(REPO)}")
 

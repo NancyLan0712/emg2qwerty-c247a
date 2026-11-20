@@ -3,10 +3,10 @@ import csv
 import pytest
 
 from emg2qwerty.charset import charset
-from emg2qwerty.error_analysis import DEL, INS, SUB, edit_ops, summarize
+from emg2qwerty.data import LabelData
+from emg2qwerty.error_analysis import DEL, edit_ops, INS, SUB, summarize
 from emg2qwerty.hand_map import GROUPS, hand_of
 from emg2qwerty.metrics import CharacterErrorRates
-from emg2qwerty.data import LabelData
 from emg2qwerty.runs_log import COLUMNS, log_run, read_runs
 
 
