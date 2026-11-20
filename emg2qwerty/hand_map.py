@@ -18,7 +18,7 @@ GROUPS = (LEFT, RIGHT, OTHER)
 
 # Physical keys, unshifted and shifted.
 _LEFT_KEYS = "`12345qwertasdfgzxcvb" + "~!@#$%QWERTASDFGZXCVB"
-_RIGHT_KEYS = "67890-=yuiop[]\\hjkl;'nm,./" + "^&*()_+YUIOP{}|HJKL:\"NM<>?"
+_RIGHT_KEYS = "67890-=yuiop[]\\hjkl;'nm,./" + '^&*()_+YUIOP{}|HJKL:"NM<>?'
 # Charset's unicode stand-ins: space, backspace (⌫), enter (⏎), shift (⇧).
 _OTHER_KEYS = " ⌫⏎⇧"
 
