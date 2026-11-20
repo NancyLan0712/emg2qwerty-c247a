@@ -23,6 +23,7 @@ from emg2qwerty.data import LabelData, WindowedEMGDataset
 from emg2qwerty.metrics import CharacterErrorRates
 from emg2qwerty.modules import (
     MultiBandRotationInvariantMLP,
+    RNNEncoder,
     SpectrogramNorm,
     TDSConvEncoder,
 )
@@ -179,6 +180,10 @@ class TDSConvCTCModule(pl.LightningModule):
             nn.LogSoftmax(dim=-1),
         )
 
+        self._init_ctc(decoder)
+
+    def _init_ctc(self, decoder: DictConfig) -> None:
+        """CTC loss, decoder and metrics, shared by every CTC module."""
         # Criterion
         self.ctc_loss = nn.CTCLoss(blank=charset().null_class)
 
@@ -194,7 +199,11 @@ class TDSConvCTCModule(pl.LightningModule):
             }
         )
 
-    def forward(self, inputs: torch.Tensor) -> torch.Tensor:
+    def forward(
+        self, inputs: torch.Tensor, input_lengths: torch.Tensor | None = None
+    ) -> torch.Tensor:
+        # The conv encoder doesn't need lengths: padding only reaches the
+        # trailing outputs, which _step trims off.
         return self.model(inputs)
 
     def _step(
@@ -206,7 +215,7 @@ class TDSConvCTCModule(pl.LightningModule):
         target_lengths = batch["target_lengths"]
         N = len(input_lengths)  # batch_size
 
-        emissions = self.forward(inputs)
+        emissions = self.forward(inputs, input_lengths)
 
         # Shrink input lengths by an amount equivalent to the conv encoder's
         # temporal receptive field to compute output activation lengths for CTCLoss.
@@ -269,3 +278,62 @@ class TDSConvCTCModule(pl.LightningModule):
             optimizer_config=self.hparams.optimizer,
             lr_scheduler_config=self.hparams.lr_scheduler,
         )
+
+
+class RNNCTCModule(TDSConvCTCModule):
+    """Same front end, CTC loss, decoder and metrics as ``TDSConvCTCModule``,
+    with a recurrent encoder (``RNNEncoder``: LSTM or GRU, optionally
+    bidirectional) in place of the TDS conv encoder. The recurrence keeps the
+    sequence length, so emission lengths equal input lengths."""
+
+    def __init__(
+        self,
+        in_features: int,
+        mlp_features: Sequence[int],
+        rnn_type: str,
+        hidden_size: int,
+        num_layers: int,
+        dropout: float,
+        bidirectional: bool,
+        optimizer: DictConfig,
+        lr_scheduler: DictConfig,
+        decoder: DictConfig,
+    ) -> None:
+        # Skip TDSConvCTCModule.__init__ (it builds the TDS model). Calling
+        # super() also lets save_hyperparameters() find this __init__'s args.
+        super(TDSConvCTCModule, self).__init__()
+        self.save_hyperparameters()
+
+        num_features = self.NUM_BANDS * mlp_features[-1]
+
+        # inputs: (T, N, bands=2, electrode_channels=16, freq)
+        self.front_end = nn.Sequential(
+            SpectrogramNorm(channels=self.NUM_BANDS * self.ELECTRODE_CHANNELS),
+            MultiBandRotationInvariantMLP(
+                in_features=in_features,
+                mlp_features=mlp_features,
+                num_bands=self.NUM_BANDS,
+            ),
+            nn.Flatten(start_dim=2),  # (T, N, num_features)
+        )
+        self.encoder = RNNEncoder(
+            num_features=num_features,
+            rnn_type=rnn_type,
+            hidden_size=hidden_size,
+            num_layers=num_layers,
+            dropout=dropout,
+            bidirectional=bidirectional,
+        )
+        self.head = nn.Sequential(
+            nn.Linear(self.encoder.out_features, charset().num_classes),
+            nn.LogSoftmax(dim=-1),
+        )
+
+        self._init_ctc(decoder)
+
+    def forward(
+        self, inputs: torch.Tensor, input_lengths: torch.Tensor | None = None
+    ) -> torch.Tensor:
+        x = self.front_end(inputs)
+        x = self.encoder(x, input_lengths)
+        return self.head(x)  # (T, N, num_classes)
