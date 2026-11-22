@@ -14,12 +14,8 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field, InitVar
 from typing import Any, ClassVar
 
+import kenlm
 import numpy as np
-
-try:
-    import kenlm
-except ImportError:  # kenlm is only needed for LM-based beam search decoding
-    kenlm = None
 
 from emg2qwerty.charset import CharacterSet, charset
 from emg2qwerty.data import LabelData
@@ -426,11 +422,6 @@ class CTCBeamDecoder(Decoder):
         # Initialize language model if provided
         self.lm: kenlm.Model | None = None
         if self.lm_path is not None:
-            if kenlm is None:
-                raise ImportError(
-                    "kenlm is required for LM beam search decoding "
-                    "(decoder=ctc_beam). Install it or use decoder=ctc_greedy."
-                )
             self.lm = kenlm.Model(self.lm_path)
 
             # KenLM state corresponding to beginning-of-sentence token <s>, but
