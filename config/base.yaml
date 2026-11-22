@@ -8,6 +8,7 @@ defaults:
   - cluster: local
   - _self_
 
+exp_id: unnamed  # e.g. A0, A1-bilstm: names the run folder and its runs.csv row
 seed: 1501
 batch_size: 32
 num_workers: 4  # Number of workers for dataloading
@@ -37,7 +38,7 @@ dataset:
 
 hydra:
   run:
-    dir: logs/${now:%Y-%m-%d}/${now:%H-%M-%S}
+    dir: logs/${now:%Y-%m-%d}/${now:%H-%M-%S}_${exp_id}
   sweep:
     dir: ${hydra.run.dir}
     subdir: job${hydra.job.num}_${hydra.job.override_dirname}

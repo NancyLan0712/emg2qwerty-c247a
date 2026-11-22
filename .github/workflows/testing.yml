@@ -9,6 +9,9 @@ env:
 jobs:
   build-linux:
     runs-on: ubuntu-latest
+    env:
+      # camel-kenlm's CMakeLists asks for CMake < 3.5, which CMake 4 refuses.
+      CMAKE_POLICY_VERSION_MINIMUM: "3.5"
     strategy:
       max-parallel: 5
 

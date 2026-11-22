@@ -1,0 +1,2 @@
+exp_id,description,config_overrides,seed,n_params,epochs,sec_per_epoch,best_val_cer,test_cer,ckpt_path,hardware,owner,date
+A0,"TDS baseline, 40 epochs",user=single_user trainer.accelerator=gpu trainer.devices=1 trainer.max_epochs=40 exp_id=A0,1501,5293315,40,27.9,22.62,,logs/2026-11-19/17-42-12_A0/checkpoints/epoch=39-step=4800.ckpt,NVIDIA GeForce RTX 3070 Ti Laptop GPU,NancyLan0712,2026-11-19
