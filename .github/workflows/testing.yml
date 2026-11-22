@@ -32,6 +32,10 @@ jobs:
 
     - name: Run pre-commit checks
       shell: bash -el {0}
+      env:
+        # no-commit-to-branch guards local commits to main; in CI it would
+        # always fail on pushes to main, so skip it here only.
+        SKIP: no-commit-to-branch
       run: |
         conda activate emg2qwerty
         pre-commit run --all-files
