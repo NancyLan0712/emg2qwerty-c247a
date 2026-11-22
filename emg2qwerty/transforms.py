@@ -334,3 +334,42 @@ class SpecAugment:
 
         # (..., C, freq, T) -> (T, ..., C, freq)
         return x.movedim(-1, 0)
+
+
+@dataclass
+class Resample:
+    """Resamples raw EMG of shape (T, ...) along time from ``orig_freq`` to
+    ``new_freq`` Hz. Apply before ``LogSpectrogram``.
+
+    By default this uses ``torchaudio.functional.resample`` (windowed sinc
+    with a built-in anti-aliasing low-pass filter). With ``naive=True`` it
+    keeps every k-th sample with no filter, so content above the new Nyquist
+    frequency aliases into the band (the comparison for Exp C, #10).
+
+    Args:
+        orig_freq (int): Input sampling rate in Hz. (default: 2000)
+        new_freq (int): Output sampling rate in Hz. Must divide
+            ``orig_freq``. (default: 2000, a no-op)
+        naive (bool): Decimate without filtering. (default: False)
+    """
+
+    orig_freq: int = 2000
+    new_freq: int = 2000
+    naive: bool = False
+
+    def __post_init__(self) -> None:
+        if self.new_freq <= 0 or self.orig_freq % self.new_freq != 0:
+            raise ValueError(
+                f"new_freq ({self.new_freq}) must divide "
+                f"orig_freq ({self.orig_freq})"
+            )
+        self.factor = self.orig_freq // self.new_freq
+
+    def __call__(self, tensor: torch.Tensor) -> torch.Tensor:
+        if self.factor == 1:
+            return tensor
+        if self.naive:
+            return tensor[:: self.factor]
+        x = tensor.movedim(0, -1)  # (T, ...) -> (..., T)
+        x = torchaudio.functional.resample(x, self.orig_freq, self.new_freq)
+        return x.movedim(-1, 0).contiguous()  # (T / factor, ...)

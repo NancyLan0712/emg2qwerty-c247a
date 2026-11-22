@@ -1,4 +1,10 @@
 # @package _global_
+# Sampling rate the model sees (Hz). Exp C sweeps it, e.g. sampling_rate=500;
+# n_fft / hop_length follow so the spectrogram stays at 125 frames/s.
+sampling_rate: 2000
+# Electrode channels per band; in_features is computed from it and n_fft.
+num_channels: 16
+
 to_tensor:
   _target_: emg2qwerty.transforms.ToTensor
   fields: [emg_left, emg_right]
@@ -12,6 +18,14 @@ band_rotation:
 temporal_jitter:
   _target_: emg2qwerty.transforms.TemporalAlignmentJitter
   max_offset: 120  # Max 60ms jitter for 2kHz EMG
+
+# Exp C: resample raw EMG from 2 kHz to sampling_rate (a no-op at 2000).
+# naive=true decimates without the anti-aliasing filter (aliasing baseline).
+resample:
+  _target_: emg2qwerty.transforms.Resample
+  orig_freq: 2000
+  new_freq: ${sampling_rate}
+  naive: false
 
 # Exp D augmentations on raw EMG (train-only). Off by default (p=0) so the
 # baseline is unchanged; enable with overrides, e.g. channel_gain.p=1.0
@@ -34,21 +48,22 @@ gaussian_noise:
 
 logspec:
   _target_: emg2qwerty.transforms.LogSpectrogram
-  n_fft: 64
-  hop_length: 16  # Downsamples from 2kHz to 125Hz
+  n_fft: ${n_fft_for:${sampling_rate}}  # 64 at 2 kHz
+  hop_length: ${hop_length_for:${sampling_rate}}  # 16 at 2 kHz -> 125 frames/s
 
 specaug:
   _target_: emg2qwerty.transforms.SpecAugment
   n_time_masks: 3
   time_mask_param: 25  # Max 200ms per time mask for 125Hz spectrogram
   n_freq_masks: 2
-  freq_mask_param: 4
+  freq_mask_param: ${scaled_freq_mask_param:4,${logspec.n_fft}}  # 4 of 33 bins at 2 kHz
 
 transforms:
   train:
     - ${to_tensor}
     - ${band_rotation}
     - ${temporal_jitter}
+    - ${resample}
     - ${time_stretch}
     - ${channel_gain}
     - ${gaussian_noise}
@@ -57,6 +72,7 @@ transforms:
 
   val:
     - ${to_tensor}
+    - ${resample}
     - ${logspec}
 
   test: ${transforms.val}
