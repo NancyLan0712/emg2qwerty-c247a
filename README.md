@@ -25,7 +25,10 @@ _Last updated 2/13/2025_
    so move the files out of it. Check with `ls data/*.hdf5 | wc -l` → `18` (16 train,
    1 val, 1 test, as listed in `config/user/single_user.yaml`). `data` and `logs/` are
    git-ignored.
-2. **Environment** (Python 3.10):
+2. **Environment.** ⚠️ **Python 3.10 is required**: the pinned versions in
+   `requirements.txt` (`numpy==1.26.4`, `torch==2.3.0`, `pandas`, `scipy`, `trio`,
+   kenlm) only install cleanly on 3.10. On a newer Python (e.g. Colab), see the
+   workarounds below.
    ```shell
    pip install -r requirements.txt
    pip install -e .
@@ -113,7 +116,10 @@ numbers from `scripts/evaluate.py`.
 
 **Hand map** (`emg2qwerty/hand_map.py`, the one definition everyone uses): each
 character goes to the hand that presses its key in QWERTY touch typing, and shifted
-symbols go with their base key.
+symbols go with their base key. This differs from #3's first sketch ("right = ... +
+punctuation"): `` ` ~ ! @ # $ % `` are typed with the left hand, so they count as
+`left`, and enter (⏎) joins space, backspace and shift in `other`. Use this definition
+in the report.
 
 | group | keys |
 |---|---|
