@@ -84,6 +84,17 @@ _Last updated 2/13/2025_
 python scripts/evaluate.py --ckpt logs/<date>/<time>_<exp_id>/checkpoints/<best>.ckpt
 ```
 
+- **Pass the `epoch=…-step=….ckpt` file, not `last.ckpt`.** `checkpoints/` holds both:
+  `epoch=…` is the checkpoint with the best `val/CER`, and `last.ckpt` is the final
+  epoch (`save_last: True`). `best_val_cer` in `runs.csv` is the CER of whichever
+  checkpoint you pass.
+- **Evaluating on a different machine from the one you trained on?** Pass
+  `--hardware "<training GPU>"` (e.g. `--hardware "NVIDIA Tesla T4"`). Otherwise the
+  `hardware` column records the evaluating machine's GPU, and `sec_per_epoch` gets
+  compared against the wrong one.
+- **`runs.csv` is shared, so commit your rows soon after a run** to keep merge conflicts
+  rare. On a conflict, keep both sides' rows.
+
 It reads the run's own config, so it works for any model trained with
 `emg2qwerty.train`, and on the val split it uses the same windows as validation during
 training, so its CER equals the logged `val/CER`. It prints:
