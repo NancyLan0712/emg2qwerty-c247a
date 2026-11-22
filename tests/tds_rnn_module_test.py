@@ -2,9 +2,9 @@
 
 import pytest
 import torch
-from omegaconf import OmegaConf
 
 from emg2qwerty.lightning import TDSRNNCTCModule
+from omegaconf import OmegaConf
 
 FREQ = 33  # n_fft=64 -> 64 // 2 + 1
 KERNEL_WIDTH = 32
@@ -24,9 +24,7 @@ def _module(block_channels=(24,)):
         bidirectional=True,
         optimizer=OmegaConf.create({}),
         lr_scheduler=OmegaConf.create({}),
-        decoder=OmegaConf.create(
-            {"_target_": "emg2qwerty.decoder.CTCGreedyDecoder"}
-        ),
+        decoder=OmegaConf.create({"_target_": "emg2qwerty.decoder.CTCGreedyDecoder"}),
     ).eval()
 
 
@@ -39,7 +37,7 @@ def test_output_shape(block_channels):
     with torch.no_grad():
         out = module(inputs, lengths)
     T_diff = len(block_channels) * (KERNEL_WIDTH - 1)
-    print(f"block_channels={block_channels}: in {tuple(inputs.shape)} -> out {tuple(out.shape)}")
+    print(f"blocks={block_channels}: {tuple(inputs.shape)} -> {tuple(out.shape)}")
     assert out.shape == (T - T_diff, N, module.head[0].out_features)
 
 

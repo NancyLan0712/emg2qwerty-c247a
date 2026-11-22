@@ -339,7 +339,6 @@ class RNNCTCModule(TDSConvCTCModule):
         return self.head(x)  # (T, N, num_classes)
 
 
-
 class TDSRNNCTCModule(RNNCTCModule):
     """TDS + RNN hybrid (Exp A3): the shared front end, a short stack of TDS
     conv blocks for local temporal features, then a recurrent encoder
