@@ -19,7 +19,7 @@ import numpy as np
 import torch
 
 from emg2qwerty.data import EMGSessionData
-from emg2qwerty.transforms import ToTensor, TimeStretch
+from emg2qwerty.transforms import TimeStretch, ToTensor
 
 SAMPLE_RATE = 2000
 
