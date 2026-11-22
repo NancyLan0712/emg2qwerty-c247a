@@ -13,6 +13,7 @@ seed: 1501
 batch_size: 32
 num_workers: 4  # Number of workers for dataloading
 train: True  # Whether to train or only run validation and test
+test: True  # Whether to evaluate the test split at the end (False skips it, #14)
 checkpoint: null  # Optional path to checkpoint file
 monitor_metric: val/CER
 monitor_mode: min
