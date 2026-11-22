@@ -24,6 +24,12 @@ class CharacterErrorRates(Metric):
     - ``DER``: Deletion Error Rate
     - ``SER``: Substitution Error Rate
 
+    Note: ``editops(prediction, target)`` names the edits that turn the
+    prediction into the target, so ``IER`` counts target characters the model
+    *missed* and ``DER`` extra characters it *emitted*: the reverse of the
+    usual meaning. ``CER`` is unaffected. ``scripts/evaluate.py``
+    (``emg2qwerty.error_analysis``) reports them from the model's point of view.
+
     As an instance of ``torchmetric.Metric``, synchronization across all GPUs
     involved in a distributed setting is automatically performed on every call
     to ``compute()``."""

@@ -25,7 +25,10 @@ _Last updated 2/13/2025_
    so move the files out of it. Check with `ls data/*.hdf5 | wc -l` → `18` (16 train,
    1 val, 1 test, as listed in `config/user/single_user.yaml`). `data` and `logs/` are
    git-ignored.
-2. **Environment** (Python 3.10):
+2. **Environment.** ⚠️ **Python 3.10 is required**: the pinned versions in
+   `requirements.txt` (`numpy==1.26.4`, `torch==2.3.0`, `pandas`, `scipy`, `trio`,
+   kenlm) only install cleanly on 3.10. On a newer Python (e.g. Colab), see the
+   workarounds below.
    ```shell
    pip install -r requirements.txt
    pip install -e .
@@ -35,10 +38,31 @@ _Last updated 2/13/2025_
    even for greedy decoding, so it can't be skipped. If it fails with
    `CMAKE_CXX_COMPILER not set`, install a compiler first (Ubuntu/WSL):
    `sudo apt install -y build-essential zlib1g-dev libbz2-dev liblzma-dev libboost-program-options-dev libboost-system-dev libboost-thread-dev libboost-test-dev`.
+   With CMake 4, kenlm's build also needs `export CMAKE_POLICY_VERSION_MINIMUM=3.5`
+   (CMake 4 refuses its old `cmake_minimum_required`).
+
+   **On Colab** (Python 3.13, newer torch and NumPy), these workarounds were needed
+   (reported in #20):
+   - The `pandas` / `scipy` pins have no Python 3.13 wheels: skip them and keep the
+     versions Colab ships.
+   - `trio==0.23.2` crashes on Python 3.13: `pip install -U trio`.
+   - kenlm's pre-generated `kenlm.cpp` doesn't compile on Python 3.13: regenerate it with
+     Cython 3 (`cython -3 --cplus python/kenlm.pyx` in the kenlm checkout) before
+     `pip install`.
+   - pytorch-lightning 1.8.6 uses `np.Inf`, removed in NumPy 2: `pip install "numpy<2"`.
+   - torch ≥ 2.6 loads checkpoints with `weights_only=True` by default, which breaks
+     `load_from_checkpoint` (also in `scripts/evaluate.py`): set
+     `TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD=1` (`%env TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD=1` in a
+     notebook).
+
+   Note the Python / torch versions with your runs: results on Colab's stack and on the
+   pinned Python 3.10 one aren't guaranteed to be identical.
 3. **Smoke test** (1 epoch; should finish and write `logs/<date>/<time>_smoke/checkpoints/`):
    ```shell
    python -m emg2qwerty.train user=single_user trainer.accelerator=gpu trainer.devices=1 trainer.max_epochs=1 exp_id=smoke
    ```
+   Its CER stays near 100%: that's expected. The LR warms up over 10 epochs
+   (`warmup_epochs: 10`), so after 1 epoch the model has barely trained.
 4. **Full baseline** (40 epochs; `config/base.yaml` defaults to 150). Run it in `tmux`
    on a VM so it survives a disconnect:
    ```shell
@@ -92,7 +116,10 @@ numbers from `scripts/evaluate.py`.
 
 **Hand map** (`emg2qwerty/hand_map.py`, the one definition everyone uses): each
 character goes to the hand that presses its key in QWERTY touch typing, and shifted
-symbols go with their base key.
+symbols go with their base key. This differs from #3's first sketch ("right = ... +
+punctuation"): `` ` ~ ! @ # $ % `` are typed with the left hand, so they count as
+`left`, and enter (⏎) joins space, backspace and shift in `other`. Use this definition
+in the report.
 
 | group | keys |
 |---|---|
