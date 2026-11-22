@@ -157,7 +157,7 @@ def predict(
         rows = results.setdefault(session, [])
         for batch in loader:
             inputs = batch["inputs"].to(device)
-            emissions = module(inputs)
+            emissions = module(inputs, batch["input_lengths"].to(device))
             # Same length bookkeeping as the LightningModule's _step
             emission_lengths = batch["input_lengths"] - (
                 inputs.shape[0] - emissions.shape[0]

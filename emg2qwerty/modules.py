@@ -278,3 +278,62 @@ class TDSConvEncoder(nn.Module):
 
     def forward(self, inputs: torch.Tensor) -> torch.Tensor:
         return self.tds_conv_blocks(inputs)  # (T, N, num_features)
+
+
+class RNNEncoder(nn.Module):
+    """A recurrent (LSTM or GRU) encoder over time for inputs of shape
+    (T, N, num_features). Returns (T, N, out_features) with
+    ``out_features = hidden_size * (2 if bidirectional else 1)``.
+
+    When ``lengths`` is given, the batch is packed so that padding at the end
+    of shorter sequences never reaches the recurrence (it would otherwise be
+    the first thing the backward direction reads). Outputs at padded steps are
+    zero.
+
+    Args:
+        num_features (int): ``num_features`` for an input of shape
+            (T, N, num_features).
+        rnn_type (str): ``"lstm"`` or ``"gru"``.
+        hidden_size (int): Hidden units per direction.
+        num_layers (int): Number of stacked recurrent layers.
+        dropout (float): Dropout between recurrent layers.
+        bidirectional (bool): Whether to also run a backward direction.
+    """
+
+    RNN_TYPES = {"lstm": nn.LSTM, "gru": nn.GRU}
+
+    def __init__(
+        self,
+        num_features: int,
+        rnn_type: str = "lstm",
+        hidden_size: int = 256,
+        num_layers: int = 3,
+        dropout: float = 0.2,
+        bidirectional: bool = True,
+    ) -> None:
+        super().__init__()
+        assert rnn_type in self.RNN_TYPES, f"Unsupported rnn_type: {rnn_type}"
+        self.rnn = self.RNN_TYPES[rnn_type](
+            input_size=num_features,
+            hidden_size=hidden_size,
+            num_layers=num_layers,
+            dropout=dropout if num_layers > 1 else 0.0,
+            bidirectional=bidirectional,
+        )  # batch_first=False: (T, N, C), the pipeline's layout
+        self.out_features = hidden_size * (2 if bidirectional else 1)
+
+    def forward(
+        self, inputs: torch.Tensor, lengths: torch.Tensor | None = None
+    ) -> torch.Tensor:
+        if lengths is None:
+            outputs, _ = self.rnn(inputs)
+            return outputs  # (T, N, out_features)
+
+        packed = nn.utils.rnn.pack_padded_sequence(
+            inputs, lengths.cpu(), enforce_sorted=False
+        )
+        outputs, _ = self.rnn(packed)
+        outputs, _ = nn.utils.rnn.pad_packed_sequence(
+            outputs, total_length=inputs.shape[0]
+        )
+        return outputs  # (T, N, out_features)
