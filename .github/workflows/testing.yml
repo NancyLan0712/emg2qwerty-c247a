@@ -2,6 +2,10 @@ name: Python Package using Conda
 
 on: [push]
 
+env:
+  # camel-kenlm's CMakeLists.txt requires CMake < 3.5, which CMake 4.x rejects
+  CMAKE_POLICY_VERSION_MINIMUM: "3.5"
+
 jobs:
   build-linux:
     runs-on: ubuntu-latest
