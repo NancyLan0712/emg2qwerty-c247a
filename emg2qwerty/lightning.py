@@ -337,3 +337,78 @@ class RNNCTCModule(TDSConvCTCModule):
         x = self.front_end(inputs)
         x = self.encoder(x, input_lengths)
         return self.head(x)  # (T, N, num_classes)
+
+
+
+class TDSRNNCTCModule(RNNCTCModule):
+    """TDS + RNN hybrid (Exp A3): the shared front end, a short stack of TDS
+    conv blocks for local temporal features, then a recurrent encoder
+    (``RNNEncoder``) for long-range context.
+
+    The TDS convolutions are unpadded, so they shorten the sequence by
+    ``T_diff = len(block_channels) * (kernel_width - 1)`` frames. The
+    recurrence is given ``input_lengths - T_diff``, so packing drops exactly
+    the trailing frames that saw padding. These are the same emission
+    lengths that ``_step`` computes for the CTC loss.
+    """
+
+    def __init__(
+        self,
+        in_features: int,
+        mlp_features: Sequence[int],
+        block_channels: Sequence[int],
+        kernel_width: int,
+        rnn_type: str,
+        hidden_size: int,
+        num_layers: int,
+        dropout: float,
+        bidirectional: bool,
+        optimizer: DictConfig,
+        lr_scheduler: DictConfig,
+        decoder: DictConfig,
+    ) -> None:
+        # Builds front_end, encoder (RNNEncoder over num_features), head and
+        # the CTC parts. save_hyperparameters() in the parent also records
+        # this __init__'s args (block_channels, kernel_width).
+        super().__init__(
+            in_features=in_features,
+            mlp_features=mlp_features,
+            rnn_type=rnn_type,
+            hidden_size=hidden_size,
+            num_layers=num_layers,
+            dropout=dropout,
+            bidirectional=bidirectional,
+            optimizer=optimizer,
+            lr_scheduler=lr_scheduler,
+            decoder=decoder,
+        )
+        num_features = self.NUM_BANDS * mlp_features[-1]
+        # TDS keeps the feature size, so the parent's RNNEncoder input fits.
+        self.tds = TDSConvEncoder(
+            num_features=num_features,
+            block_channels=block_channels,
+            kernel_width=kernel_width,
+        )
+
+    def forward(
+        self, inputs: torch.Tensor, input_lengths: torch.Tensor | None = None
+    ) -> torch.Tensor:
+        x = self.front_end(inputs)  # (T, N, num_features)
+        T_in = x.shape[0]
+        x = self.tds(x)  # (T - T_diff, N, num_features)
+        lengths = None
+        if input_lengths is not None:
+            T_diff = T_in - x.shape[0]
+            lengths = (input_lengths - T_diff).clamp(min=1)
+        x = x.contiguous()
+        try:
+            x = self.encoder(x, lengths)  # (T - T_diff, N, encoder.out_features)
+        except RuntimeError as e:
+            # Newer cuDNN rejects very long packed sequences (the test split
+            # decodes whole sessions, ~1e5 frames). Fall back to the native
+            # kernel for that call only; results are the same, just slower.
+            if "CUDNN_STATUS_NOT_SUPPORTED" not in str(e):
+                raise
+            with torch.backends.cudnn.flags(enabled=False):
+                x = self.encoder(x, lengths)
+        return self.head(x)  # (T - T_diff, N, num_classes)
