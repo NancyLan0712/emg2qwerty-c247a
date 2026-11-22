@@ -13,6 +13,25 @@ temporal_jitter:
   _target_: emg2qwerty.transforms.TemporalAlignmentJitter
   max_offset: 120  # Max 60ms jitter for 2kHz EMG
 
+# Exp D augmentations on raw EMG (train-only). Off by default (p=0) so the
+# baseline is unchanged; enable with overrides, e.g. channel_gain.p=1.0
+time_stretch:
+  _target_: emg2qwerty.transforms.TimeStretch
+  low: 0.9
+  high: 1.1
+  p: 0.0
+
+channel_gain:
+  _target_: emg2qwerty.transforms.RandomChannelGain
+  low: 0.8
+  high: 1.2
+  p: 0.0
+
+gaussian_noise:
+  _target_: emg2qwerty.transforms.GaussianNoise
+  snr_db: [20, 30]
+  p: 0.0
+
 logspec:
   _target_: emg2qwerty.transforms.LogSpectrogram
   n_fft: 64
@@ -30,6 +49,9 @@ transforms:
     - ${to_tensor}
     - ${band_rotation}
     - ${temporal_jitter}
+    - ${time_stretch}
+    - ${channel_gain}
+    - ${gaussian_noise}
     - ${logspec}
     - ${specaug}
 
