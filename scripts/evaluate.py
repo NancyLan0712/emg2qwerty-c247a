@@ -279,6 +279,7 @@ def main() -> None:
             ensure_ascii=False,
             indent=1,
         )
+        + "\n"
     )
     fig_file = RESULTS / "figs" / f"{tag}_confusion.png"
     plot_confusion(summary, fig_file, f"{exp_id} {args.split} ({decoder_name})")
