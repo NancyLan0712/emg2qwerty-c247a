@@ -159,9 +159,9 @@ def predict(
             inputs = batch["inputs"].to(device)
             emissions = module(inputs, batch["input_lengths"].to(device))
             # Same length bookkeeping as the LightningModule's _step
-            emission_lengths = batch["input_lengths"] - (
-                inputs.shape[0] - emissions.shape[0]
-            )
+            emission_lengths = module.emission_lengths(
+                batch["input_lengths"], inputs.shape[0], emissions.shape[0]
+            ).cpu()
             predictions = module.decoder.decode_batch(
                 emissions=emissions.cpu().numpy(),
                 emission_lengths=emission_lengths.numpy(),
@@ -279,6 +279,7 @@ def main() -> None:
             ensure_ascii=False,
             indent=1,
         )
+        + "\n"
     )
     fig_file = RESULTS / "figs" / f"{tag}_confusion.png"
     plot_confusion(summary, fig_file, f"{exp_id} {args.split} ({decoder_name})")

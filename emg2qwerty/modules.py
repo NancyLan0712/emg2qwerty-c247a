@@ -4,9 +4,11 @@
 # This source code is licensed under the license found in the
 # LICENSE file in the root directory of this source tree.
 
+import math
 from collections.abc import Sequence
 
 import torch
+import torchaudio
 from torch import nn
 
 
@@ -337,3 +339,197 @@ class RNNEncoder(nn.Module):
             outputs, total_length=inputs.shape[0]
         )
         return outputs  # (T, N, out_features)
+
+
+class _AttentionEncoderBase(nn.Module):
+    """Shared front of the attention encoders: a linear projection of
+    (T, N, num_features) to ``d_model``, then an optional strided conv that
+    shortens the sequence by ``subsample`` (attention cost is O(T^2)).
+
+    Args:
+        num_features (int): ``num_features`` for an input of shape
+            (T, N, num_features).
+        d_model (int): Model width.
+        subsample (int): 1 (none) or 2 (kernel-3 conv with stride 2).
+    """
+
+    def __init__(self, num_features: int, d_model: int, subsample: int) -> None:
+        super().__init__()
+        assert subsample in (1, 2), f"Unsupported subsample: {subsample}"
+        self.out_features = d_model
+        self.input_proj = nn.Linear(num_features, d_model)
+        self.conv = (
+            nn.Conv1d(d_model, d_model, kernel_size=3, stride=2, padding=1)
+            if subsample == 2
+            else None
+        )
+
+    def output_lengths(self, lengths: torch.Tensor) -> torch.Tensor:
+        """Sequence lengths after subsampling."""
+        if self.conv is None:
+            return lengths
+        return torch.div(lengths - 1, 2, rounding_mode="floor") + 1
+
+    def _prepare(
+        self, inputs: torch.Tensor, lengths: torch.Tensor | None
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        """Projects and subsamples the inputs. Returns ``x`` (T', N, d_model),
+        its ``lengths`` (N,) and a ``padding_mask`` (N, T') that is True at
+        padded steps."""
+        T, N = inputs.shape[:2]
+        if lengths is None:
+            lengths = torch.full((N,), T, dtype=torch.long)
+        lengths = self.output_lengths(lengths.to(inputs.device))
+
+        x = self.input_proj(inputs)  # (T, N, d_model)
+        if self.conv is not None:
+            # (T, N, d_model) -> (N, d_model, T) -> (T', N, d_model)
+            x = self.conv(x.permute(1, 2, 0)).permute(2, 0, 1)
+
+        steps = torch.arange(x.shape[0], device=x.device)
+        padding_mask = steps[None, :] >= lengths[:, None]  # (N, T')
+        return x, lengths, padding_mask
+
+
+class TransformerEncoder(_AttentionEncoderBase):
+    """A pre-LayerNorm Transformer encoder over time for inputs of shape
+    (T, N, num_features). Returns (T', N, d_model), with T' = T unless
+    ``subsample`` is 2. Padded steps are masked out of attention.
+
+    Positional encodings:
+
+    - ``"sinusoidal"``: absolute sin/cos encodings added to the input.
+    - ``"alibi"``: relative; a per-head attention bias of -slope * |i - j|
+      (bidirectional ALiBi, Press et al. 2022). Suits training windows that
+      are cropped at random offsets, and extends to longer sequences.
+
+    Args:
+        num_features (int): ``num_features`` for an input of shape
+            (T, N, num_features).
+        d_model (int): Model width. (default: 256)
+        num_heads (int): Attention heads. (default: 4)
+        num_layers (int): Encoder layers. (default: 4)
+        dim_feedforward (int): FFN hidden size. (default: 1024)
+        dropout (float): Dropout in attention and FFN. (default: 0.1)
+        pos_encoding (str): ``"sinusoidal"`` or ``"alibi"``.
+            (default: ``"sinusoidal"``)
+        subsample (int): 1 or 2, see ``_AttentionEncoderBase``. (default: 1)
+    """
+
+    POS_ENCODINGS = ("sinusoidal", "alibi")
+
+    def __init__(
+        self,
+        num_features: int,
+        d_model: int = 256,
+        num_heads: int = 4,
+        num_layers: int = 4,
+        dim_feedforward: int = 1024,
+        dropout: float = 0.1,
+        pos_encoding: str = "sinusoidal",
+        subsample: int = 1,
+    ) -> None:
+        super().__init__(num_features, d_model, subsample)
+        assert pos_encoding in self.POS_ENCODINGS, f"Unsupported: {pos_encoding}"
+        self.pos_encoding = pos_encoding
+        self.dropout = nn.Dropout(dropout)
+        layer = nn.TransformerEncoderLayer(
+            d_model=d_model,
+            nhead=num_heads,
+            dim_feedforward=dim_feedforward,
+            dropout=dropout,
+            norm_first=True,  # pre-LN trains more stably than post-LN
+        )  # batch_first=False: (T, N, C), the pipeline's layout
+        self.layers = nn.TransformerEncoder(
+            layer,
+            num_layers=num_layers,
+            norm=nn.LayerNorm(d_model),
+            enable_nested_tensor=False,
+        )
+        # ALiBi slopes: the geometric sequence 2^(-8/H), 2^(-16/H), ..., 2^-8
+        slopes = 2.0 ** (-8.0 * torch.arange(1, num_heads + 1) / num_heads)
+        self.register_buffer("alibi_slopes", slopes, persistent=False)
+
+    def _sinusoids(self, T: int, device: torch.device) -> torch.Tensor:
+        d_model = self.out_features
+        position = torch.arange(T, device=device, dtype=torch.float32)[:, None]
+        div = torch.exp(
+            torch.arange(0, d_model, 2, device=device, dtype=torch.float32)
+            * (-math.log(10000.0) / d_model)
+        )
+        pe = torch.zeros(T, d_model, device=device)
+        pe[:, 0::2] = torch.sin(position * div)
+        pe[:, 1::2] = torch.cos(position * div)
+        return pe[:, None, :]  # (T, 1, d_model)
+
+    def _alibi_bias(self, T: int, N: int, device: torch.device) -> torch.Tensor:
+        steps = torch.arange(T, device=device)
+        distance = (steps[None, :] - steps[:, None]).abs()  # (T, T)
+        bias = -self.alibi_slopes[:, None, None] * distance  # (H, T, T)
+        # nn.MultiheadAttention takes a 3D mask as (N * H, T, T), batch-major
+        return bias.repeat(N, 1, 1)
+
+    def forward(
+        self, inputs: torch.Tensor, lengths: torch.Tensor | None = None
+    ) -> torch.Tensor:
+        x, _, padding_mask = self._prepare(inputs, lengths)
+        T, N = x.shape[:2]
+
+        mask = None
+        if self.pos_encoding == "sinusoidal":
+            x = x + self._sinusoids(T, x.device).to(x.dtype)
+        else:
+            mask = self._alibi_bias(T, N, x.device).to(x.dtype)
+            # Both masks must be float when one is (bool is deprecated here)
+            padding_mask = torch.zeros_like(padding_mask, dtype=x.dtype).masked_fill(
+                padding_mask, float("-inf")
+            )
+        x = self.dropout(x)
+        return self.layers(x, mask=mask, src_key_padding_mask=padding_mask)
+
+
+class ConformerEncoder(_AttentionEncoderBase):
+    """A Conformer encoder (``torchaudio.models.Conformer``: FFN,
+    self-attention, depthwise conv, FFN in each block) over time for inputs of
+    shape (T, N, num_features). Returns (T', N, d_model). No positional
+    encoding is added: the depthwise convolutions provide relative position.
+
+    Args:
+        num_features (int): ``num_features`` for an input of shape
+            (T, N, num_features).
+        d_model (int): Model width. (default: 256)
+        num_heads (int): Attention heads. (default: 4)
+        num_layers (int): Conformer blocks. (default: 4)
+        ffn_dim (int): FFN hidden size. (default: 1024)
+        kernel_size (int): Depthwise conv kernel size. (default: 31)
+        dropout (float): Dropout. (default: 0.1)
+        subsample (int): 1 or 2, see ``_AttentionEncoderBase``. (default: 1)
+    """
+
+    def __init__(
+        self,
+        num_features: int,
+        d_model: int = 256,
+        num_heads: int = 4,
+        num_layers: int = 4,
+        ffn_dim: int = 1024,
+        kernel_size: int = 31,
+        dropout: float = 0.1,
+        subsample: int = 1,
+    ) -> None:
+        super().__init__(num_features, d_model, subsample)
+        self.conformer = torchaudio.models.Conformer(
+            input_dim=d_model,
+            num_heads=num_heads,
+            ffn_dim=ffn_dim,
+            num_layers=num_layers,
+            depthwise_conv_kernel_size=kernel_size,
+            dropout=dropout,
+        )
+
+    def forward(
+        self, inputs: torch.Tensor, lengths: torch.Tensor | None = None
+    ) -> torch.Tensor:
+        x, lengths, _ = self._prepare(inputs, lengths)
+        x, _ = self.conformer(x.transpose(0, 1), lengths)  # batch-first
+        return x.transpose(0, 1)  # (T', N, d_model)

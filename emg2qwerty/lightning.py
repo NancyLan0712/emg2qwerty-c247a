@@ -206,6 +206,17 @@ class TDSConvCTCModule(pl.LightningModule):
         # trailing outputs, which _step trims off.
         return self.model(inputs)
 
+    def emission_lengths(
+        self, input_lengths: torch.Tensor, T_in: int, T_out: int
+    ) -> torch.Tensor:
+        """Per-sequence emission lengths for CTC, given the padded input and
+        emission lengths ``T_in`` and ``T_out``."""
+        # Shrink input lengths by an amount equivalent to the conv encoder's
+        # temporal receptive field to compute output activation lengths for CTCLoss.
+        # NOTE: This assumes the encoder doesn't perform any temporal downsampling
+        # such as by striding.
+        return input_lengths - (T_in - T_out)
+
     def _step(
         self, phase: str, batch: dict[str, torch.Tensor], *args, **kwargs
     ) -> torch.Tensor:
@@ -216,13 +227,9 @@ class TDSConvCTCModule(pl.LightningModule):
         N = len(input_lengths)  # batch_size
 
         emissions = self.forward(inputs, input_lengths)
-
-        # Shrink input lengths by an amount equivalent to the conv encoder's
-        # temporal receptive field to compute output activation lengths for CTCLoss.
-        # NOTE: This assumes the encoder doesn't perform any temporal downsampling
-        # such as by striding.
-        T_diff = inputs.shape[0] - emissions.shape[0]
-        emission_lengths = input_lengths - T_diff
+        emission_lengths = self.emission_lengths(
+            input_lengths, inputs.shape[0], emissions.shape[0]
+        )
 
         loss = self.ctc_loss(
             log_probs=emissions,  # (T, N, num_classes)
@@ -337,6 +344,52 @@ class RNNCTCModule(TDSConvCTCModule):
         x = self.front_end(inputs)
         x = self.encoder(x, input_lengths)
         return self.head(x)  # (T, N, num_classes)
+
+
+class AttentionCTCModule(RNNCTCModule):
+    """Same front end, CTC loss, decoder and metrics as ``TDSConvCTCModule``,
+    with an attention encoder in place of the TDS conv encoder. ``encoder`` is
+    instantiated with ``num_features`` filled in: ``TransformerEncoder`` or
+    ``ConformerEncoder`` from ``emg2qwerty.modules``. Those may subsample time
+    by 2, so emission lengths come from ``encoder.output_lengths``."""
+
+    def __init__(
+        self,
+        in_features: int,
+        mlp_features: Sequence[int],
+        encoder: DictConfig,
+        optimizer: DictConfig,
+        lr_scheduler: DictConfig,
+        decoder: DictConfig,
+    ) -> None:
+        # Skip RNNCTCModule/TDSConvCTCModule.__init__, as RNNCTCModule does.
+        super(TDSConvCTCModule, self).__init__()
+        self.save_hyperparameters()
+
+        num_features = self.NUM_BANDS * mlp_features[-1]
+
+        # inputs: (T, N, bands=2, electrode_channels=16, freq)
+        self.front_end = nn.Sequential(
+            SpectrogramNorm(channels=self.NUM_BANDS * self.ELECTRODE_CHANNELS),
+            MultiBandRotationInvariantMLP(
+                in_features=in_features,
+                mlp_features=mlp_features,
+                num_bands=self.NUM_BANDS,
+            ),
+            nn.Flatten(start_dim=2),  # (T, N, num_features)
+        )
+        self.encoder = instantiate(encoder, num_features=num_features)
+        self.head = nn.Sequential(
+            nn.Linear(self.encoder.out_features, charset().num_classes),
+            nn.LogSoftmax(dim=-1),
+        )
+
+        self._init_ctc(decoder)
+
+    def emission_lengths(
+        self, input_lengths: torch.Tensor, T_in: int, T_out: int
+    ) -> torch.Tensor:
+        return self.encoder.output_lengths(input_lengths)
 
 
 class TDSRNNCTCModule(RNNCTCModule):
