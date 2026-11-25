@@ -1,0 +1,481 @@
+"""Report tables and figures (#12), all read from committed results, so they can
+be regenerated in one command when numbers change:
+
+    python scripts/make_figures.py                  # everything
+    python scripts/make_figures.py fig2 table1      # only some
+    python scripts/make_figures.py --export-curves  # first: per-epoch curves
+
+Sources:
+
+- ``results/runs.csv``: one row per run. Extra seeds of a run are named
+  ``<exp_id>-s<seed>`` (e.g. ``A5-conformer-s1502``); the row without a suffix
+  is the seed-1501 run. Every number is mean ± std over the seeds found.
+- ``results/preds/<exp_id>_val.json``: S/D/I shares (Table 1).
+- ``results/curves/<exp_id>.csv``: train and val CER per epoch (Fig 1,
+  Table 2's train CER). TensorBoard logs stay on the machine a run trained on,
+  so ``--export-curves`` writes this file for every run in ``runs.csv`` whose
+  log folder is on this machine; commit it with the run.
+- ``results/channel_importance/<exp_id>.json`` (Fig 3).
+
+Writes PDF (for LaTeX) and PNG (for previews) to ``results/figs/`` and
+``.tex`` / ``.csv`` tables to ``results/tables/``. Test CER is never read:
+it stays "TBD" until #14. A figure or table whose runs don't exist yet is
+skipped, or drawn with the points that do.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import re
+import statistics
+import sys
+from pathlib import Path
+from typing import Callable
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt  # noqa: E402
+import numpy as np  # noqa: E402
+import pandas as pd  # noqa: E402
+
+REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO))
+sys.path.insert(0, str(REPO / "scripts"))
+
+from emg2qwerty.error_analysis import DEL, INS, SUB, summarize  # noqa: E402
+from emg2qwerty.runs_log import read_runs  # noqa: E402
+
+RESULTS = REPO / "results"
+FIGS = RESULTS / "figs"
+TABLES = RESULTS / "tables"
+CURVES = RESULTS / "curves"
+SEED_SUFFIX = re.compile(r"-s(\d+)$")
+
+plt.rcParams.update(
+    {
+        "font.size": 9,
+        "axes.titlesize": 9,
+        "axes.labelsize": 9,
+        "legend.fontsize": 8,
+        "xtick.labelsize": 8,
+        "ytick.labelsize": 8,
+        "pdf.fonttype": 42,  # editable text in the PDF
+    }
+)
+
+# One color per model, the same in every figure.
+ARCHITECTURES = {  # base exp_id: (label, color)
+    "A0": ("TDS", "#1f77b4"),
+    "A1-bilstm": ("BiLSTM", "#ff7f0e"),
+    "A1u-lstm": ("LSTM (uni.)", "#bcbd22"),
+    "A2-bigru": ("BiGRU", "#2ca02c"),
+    "A3-tds-lstm": ("TDS+BiLSTM", "#9467bd"),
+    "A4-transformer": ("Transformer", "#8c564b"),
+    "A4-6L": ("Transformer 6L", "#e377c2"),
+    "A5-conformer": ("Conformer", "#d62728"),
+}
+TDS_COLOR = ARCHITECTURES["A0"][1]
+BEST_COLOR = ARCHITECTURES["A5-conformer"][1]
+
+
+# --- runs.csv --------------------------------------------------------------
+
+
+def load_runs() -> dict[str, dict[str, str]]:
+    return {r["exp_id"]: r for r in read_runs()}
+
+
+def seeds_of(runs: dict[str, dict[str, str]], base: str) -> list[dict[str, str]]:
+    """The run ``base`` and its extra seeds ``base-s<seed>``, with a val CER."""
+    rows = [
+        r
+        for exp_id, r in runs.items()
+        if exp_id == base or SEED_SUFFIX.sub("", exp_id) == base
+    ]
+    return [r for r in rows if r["best_val_cer"]]
+
+
+def cer_stats(runs, base: str) -> tuple[float, float, int] | None:
+    """Mean, sample std (0 for a single run) and number of seeds."""
+    cers = [float(r["best_val_cer"]) for r in seeds_of(runs, base)]
+    if not cers:
+        return None
+    std = statistics.stdev(cers) if len(cers) > 1 else 0.0
+    return statistics.mean(cers), std, len(cers)
+
+
+def fmt(stats: tuple[float, float, int] | None) -> str:
+    if stats is None:
+        return "–"
+    mean, std, n = stats
+    return f"{mean:.2f} ± {std:.2f} (n={n})" if n > 1 else f"{mean:.2f} (n=1)"
+
+
+def save(fig: plt.Figure, name: str) -> None:
+    FIGS.mkdir(parents=True, exist_ok=True)
+    for ext in ("pdf", "png"):
+        fig.savefig(FIGS / f"{name}.{ext}", dpi=200, bbox_inches="tight")
+    plt.close(fig)
+    print(f"  results/figs/{name}.pdf (+ .png)")
+
+
+def save_table(df: pd.DataFrame, name: str, caption: str) -> None:
+    TABLES.mkdir(parents=True, exist_ok=True)
+    df.to_csv(TABLES / f"{name}.csv", index=False)
+    latex = df.to_latex(index=False, caption=caption, label=f"tab:{name}")
+    (TABLES / f"{name}.tex").write_text(latex.replace("±", r"$\pm$"))
+    print(f"  results/tables/{name}.tex (+ .csv)")
+    print(df.to_string(index=False))
+
+
+# --- per-epoch curves ------------------------------------------------------
+
+
+def export_curves() -> None:
+    """Write results/curves/<exp_id>.csv for each run whose TensorBoard log is
+    on this machine."""
+    from plot_curves import per_epoch
+
+    CURVES.mkdir(parents=True, exist_ok=True)
+    for exp_id, r in load_runs().items():
+        ckpt = r["ckpt_path"]
+        if not ckpt:
+            continue
+        run_dir = (REPO / ckpt).parent.parent
+        if not (run_dir / "lightning_logs").is_dir():
+            continue
+        val = per_epoch(run_dir, "val/CER")
+        train = per_epoch(run_dir, "train/CER")
+        out = CURVES / f"{exp_id}.csv"
+        with out.open("w", newline="") as f:
+            w = csv.writer(f)
+            w.writerow(["epoch", "train_cer", "val_cer"])
+            # The final validate() on the best checkpoint logs one more val
+            # point after the last epoch; keep only epochs that trained.
+            for e in sorted(train):
+                w.writerow([e + 1, _round(train.get(e)), _round(val.get(e))])
+        print(f"  {out.relative_to(REPO)} ({len(train)} epochs)")
+
+
+def _round(x: float | None) -> str:
+    return "" if x is None else f"{x:.3f}"
+
+
+def read_curve(exp_id: str) -> pd.DataFrame | None:
+    path = CURVES / f"{exp_id}.csv"
+    return pd.read_csv(path) if path.exists() else None
+
+
+# --- Table 1 ---------------------------------------------------------------
+
+
+def sdi_shares(exp_ids: list[str]) -> tuple[float, float, float] | None:
+    """S / D / I as % of all errors, pooled over the given runs' val preds."""
+    pairs = []
+    for exp_id in exp_ids:
+        path = RESULTS / "preds" / f"{exp_id}_val.json"
+        if path.exists():
+            sessions = json.loads(path.read_text())["sessions"]
+            pairs += [
+                (r["prediction"], r["target"]) for s in sessions.values() for r in s
+            ]
+    if not pairs:
+        return None
+    s = summarize(pairs)
+    return s.share(SUB), s.share(DEL), s.share(INS)
+
+
+def short_gpu(name: str) -> str:
+    return re.sub(r"^(NVIDIA )?(GeForce )?|( Laptop GPU)|( \(Colab\))", "", name)
+
+
+def table1() -> None:
+    runs = load_runs()
+    rows = []
+    for base, (label, _) in ARCHITECTURES.items():
+        seeds = seeds_of(runs, base)
+        if not seeds:
+            continue
+        sdi = sdi_shares([r["exp_id"] for r in seeds])
+        first = runs.get(base, seeds[0])
+        rows.append(
+            {
+                "Model": label,
+                "Params (M)": f"{int(first['n_params']) / 1e6:.2f}",
+                "s/epoch (GPU)": f"{float(first['sec_per_epoch']):.0f} "
+                f"({short_gpu(first['hardware'])})",
+                "Val CER (%)": fmt(cer_stats(runs, base)),
+                "Test CER (%)": "TBD",
+                "S / D / I (% of errors)": (
+                    "/".join(f"{x:.0f}" for x in sdi) if sdi else "–"
+                ),
+            }
+        )
+    save_table(
+        pd.DataFrame(rows),
+        "table1_architectures",
+        "Architecture comparison (40 epochs, greedy CTC decoding). Val CER is "
+        "mean $\\pm$ std over seeds; s/epoch only compares on the same GPU.",
+    )
+
+
+# --- Fig 1 -----------------------------------------------------------------
+
+
+def fig1() -> None:
+    runs = load_runs()
+    fig, ax = plt.subplots(figsize=(3.5, 2.6))
+    drawn = 0
+    for base, (label, color) in ARCHITECTURES.items():
+        curves = [
+            c
+            for r in seeds_of(runs, base)
+            if (c := read_curve(r["exp_id"])) is not None
+        ]
+        if not curves:
+            continue
+        val = pd.concat([c.set_index("epoch")["val_cer"] for c in curves], axis=1)
+        mean, std = val.mean(axis=1), val.std(axis=1).fillna(0)
+        ax.plot(
+            mean.index, mean, color=color, lw=1.2, label=f"{label} (n={len(curves)})"
+        )
+        if len(curves) > 1:
+            ax.fill_between(mean.index, mean - std, mean + std, color=color, alpha=0.2)
+        drawn += 1
+    if not drawn:
+        print("  fig1: no results/curves/*.csv yet (run --export-curves)")
+        plt.close(fig)
+        return
+    ax.set_xlabel("epoch")
+    ax.set_ylabel("val CER (%)")
+    ax.set_ylim(0, 100)
+    ax.grid(alpha=0.3)
+    ax.legend(ncol=2, fontsize=7)
+    save(fig, "fig1_val_cer_per_epoch")
+
+
+# --- Fig 2 -----------------------------------------------------------------
+
+CHANNELS = [16, 8, 4, 2]
+SWEEPS = {  # label: (color, exp_id per channel count)
+    "TDS": (TDS_COLOR, {16: "A0", 8: "B-tds-ch8", 4: "B-tds-ch4", 2: "B-tds-ch2"}),
+    "Conformer": (
+        BEST_COLOR,
+        {16: "A5-conformer", 8: "B-best-ch8", 4: "B-best-ch4", 2: "B-best-ch2"},
+    ),
+}
+SINGLE_HAND = {  # label: (color, {band: exp_id})
+    "TDS": (TDS_COLOR, {"left": "B-tds-left", "right": "B-tds-right"}),
+    "Conformer": (BEST_COLOR, {"left": "B-best-left", "right": "B-best-right"}),
+}
+
+
+def fig2() -> None:
+    runs = load_runs()
+    fig, ax = plt.subplots(figsize=(3.5, 2.6))
+    for label, (color, ids) in SWEEPS.items():
+        pts = [(c, s) for c, e in ids.items() if (s := cer_stats(runs, e))]
+        if not pts:
+            continue
+        xs = [c for c, _ in pts]
+        ys = [s[0] for _, s in pts]
+        errs = [s[1] for _, s in pts]
+        ax.errorbar(
+            xs, ys, yerr=errs, fmt="o-", color=color, ms=4, capsize=3, label=label
+        )
+        print(f"  {label}: " + ", ".join(f"{c} ch {fmt(s)}" for c, s in pts))
+    markers = {"left": "<", "right": ">"}
+    for label, (color, bands) in SINGLE_HAND.items():
+        for band, exp_id in bands.items():
+            if s := cer_stats(runs, exp_id):
+                ax.plot(
+                    16 * (0.93 if band == "left" else 1.07),
+                    s[0],
+                    markers[band],
+                    color=color,
+                    ms=6,
+                    mfc="none",
+                    label=f"{label}, {band} band only",
+                )
+    ax.set_xscale("log", base=2)
+    ax.set_xticks(CHANNELS, [str(c) for c in CHANNELS])
+    ax.minorticks_off()
+    ax.set_xlabel("electrodes per hand (evenly spaced)")
+    ax.set_ylabel("val CER (%)")
+    ax.set_ylim(0, 100)
+    ax.grid(alpha=0.3)
+    ax.legend(fontsize=7)
+    save(fig, "fig2_cer_vs_channels")
+
+
+# --- Fig 3 -----------------------------------------------------------------
+
+IMPORTANCE = {"Conformer": "B-best-ch16", "TDS": "A0"}  # full 2 x 16 models
+
+
+def fig3(mode: str = "mean") -> None:
+    grids = {}
+    for label, exp_id in IMPORTANCE.items():
+        path = RESULTS / "channel_importance" / f"{exp_id}.json"
+        if path.exists():
+            d = json.loads(path.read_text())
+            grids[f"{label} (full CER {d['full']['cer']:.1f})"] = np.array(
+                [
+                    [c["delta_cer"] for c in d[mode]["channels"] if c["hand"] == h]
+                    for h in ("left", "right")
+                ]
+            )
+    if not grids:
+        print("  fig3: no results/channel_importance/*.json yet")
+        return
+    lim = max(float(np.abs(g).max()) for g in grids.values())
+    fig, axes = plt.subplots(
+        len(grids),
+        1,
+        figsize=(7, 1.5 * len(grids) + 0.4),
+        squeeze=False,
+        layout="constrained",
+    )
+    for ax, (label, grid) in zip(axes[:, 0], grids.items()):
+        im = ax.imshow(grid, cmap="RdBu_r", vmin=-lim, vmax=lim, aspect="auto")
+        for (r, c), v in np.ndenumerate(grid):
+            ax.text(c, r, f"{v:+.1f}", ha="center", va="center", fontsize=7)
+        ax.set_xticks(range(16))
+        ax.set_yticks([0, 1], ["left", "right"])
+        ax.set_title(label)
+    axes[-1, 0].set_xlabel("electrode index")
+    fig.colorbar(im, ax=axes[:, 0].tolist(), label="ΔCER (%)", shrink=0.9)
+    save(fig, "fig3_electrode_importance")
+
+
+# --- Fig 4 -----------------------------------------------------------------
+
+
+def sampling_rate_runs(runs) -> tuple[dict[int, str], dict[int, str]]:
+    """Exp C runs by sampling rate: ``C-<rate>`` / ``C-fs<rate>`` (anti-aliased)
+    and ``C-<rate>-naive`` (plain decimation). 2000 Hz is ``C-2000`` or A0."""
+    clean: dict[int, str] = {}
+    naive: dict[int, str] = {}
+    for exp_id in runs:
+        m = re.fullmatch(r"C-(?:fs)?(\d+)(-naive)?", exp_id)
+        if m:
+            (naive if m.group(2) else clean)[int(m.group(1))] = exp_id
+    clean.setdefault(2000, "A0")
+    return clean, naive
+
+
+def fig4() -> None:
+    runs = load_runs()
+    clean, naive = sampling_rate_runs(runs)
+    pts = sorted((f, s) for f, e in clean.items() if (s := cer_stats(runs, e)))
+    if len(pts) < 2:
+        print("  fig4: fewer than 2 Exp C sampling rates in runs.csv")
+        return
+    fig, ax = plt.subplots(figsize=(3.5, 2.6))
+    ax.errorbar(
+        [f for f, _ in pts],
+        [s[0] for _, s in pts],
+        yerr=[s[1] for _, s in pts],
+        fmt="o-",
+        color=TDS_COLOR,
+        ms=4,
+        capsize=3,
+        label="TDS, anti-aliased resampling",
+    )
+    print("  TDS: " + ", ".join(f"{f} Hz {fmt(s)}" for f, s in pts))
+    for f, e in naive.items():
+        if s := cer_stats(runs, e):
+            ax.plot(f, s[0], "x", color="k", ms=7, label=f"naive decimation ({f} Hz)")
+    ax.axvline(900, ls="--", color="gray", lw=0.8, label="2 × 450 Hz")
+    ax.set_xscale("log", base=2)
+    rates = [f for f, _ in pts]
+    ax.set_xticks(rates, [str(f) for f in rates])
+    ax.minorticks_off()
+    ax.set_xlabel("sampling rate (Hz)")
+    ax.set_ylabel("val CER (%)")
+    ax.set_ylim(0, 1.25 * ax.get_ylim()[1])
+    ax.grid(alpha=0.3)
+    ax.legend(fontsize=7)
+    save(fig, "fig4_cer_vs_sampling_rate")
+
+
+# --- Table 2 ---------------------------------------------------------------
+
+
+def table2() -> None:
+    runs = load_runs()
+    bases = sorted(
+        {SEED_SUFFIX.sub("", e) for e in runs if re.fullmatch(r"D\d+[a-z]?(-s\d+)?", e)}
+    )
+    if not bases:
+        print("  table2: no D* runs in runs.csv yet (#11)")
+        return
+    d1 = cer_stats(runs, "D1")
+    rows = []
+    for base in bases:
+        val = cer_stats(runs, base)
+        train = [
+            float(c.loc[c["val_cer"].idxmin(), "train_cer"])
+            for r in seeds_of(runs, base)
+            if (c := read_curve(r["exp_id"])) is not None
+        ]
+        train_mean = statistics.mean(train) if train else None
+        rows.append(
+            {
+                "Run": base,
+                "Augmentation": runs[base]["description"] if base in runs else "",
+                "Train CER (%)": f"{train_mean:.2f}" if train_mean is not None else "–",
+                "Val CER (%)": fmt(val),
+                "Gap": (
+                    f"{val[0] - train_mean:.2f}"
+                    if val and train_mean is not None
+                    else "–"
+                ),
+                "Δ vs D1": f"{val[0] - d1[0]:+.2f}" if val and d1 else "–",
+            }
+        )
+    save_table(
+        pd.DataFrame(rows),
+        "table2_augmentation",
+        "Augmentation ablation (TDS, 40 epochs). Train CER at the best val "
+        "epoch; gap = val - train.",
+    )
+
+
+OUTPUTS: dict[str, Callable[[], None]] = {
+    "table1": table1,
+    "fig1": fig1,
+    "fig2": fig2,
+    "fig3": fig3,
+    "fig4": fig4,
+    "table2": table2,
+}
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    p.add_argument(
+        "only", nargs="*", help=f"any of {', '.join(OUTPUTS)} (default: all)"
+    )
+    p.add_argument(
+        "--export-curves",
+        action="store_true",
+        help="write results/curves/<exp_id>.csv from this machine's logs first",
+    )
+    args = p.parse_args()
+    unknown = set(args.only) - set(OUTPUTS)
+    if unknown:
+        p.error(f"unknown output(s): {', '.join(sorted(unknown))}")
+    if args.export_curves:
+        print("curves")
+        export_curves()
+    for name in args.only or OUTPUTS:
+        print(name)
+        OUTPUTS[name]()
+
+
+if __name__ == "__main__":
+    main()
