@@ -155,6 +155,97 @@ class TemporalAlignmentJitter:
 
 
 @dataclass
+class RandomChannelGain:
+    """Multiplies each electrode channel by an independent gain factor
+    sampled uniformly from [``low``, ``high``], simulating variability in
+    electrode contact and impedance. The input must be of shape (T, ...).
+
+    Args:
+        low (float): Minimum gain factor. (default: 0.8)
+        high (float): Maximum gain factor. (default: 1.2)
+        p (float): Probability of applying the transform. (default: 1.0)
+    """
+
+    low: float = 0.8
+    high: float = 1.2
+    p: float = 1.0
+
+    def __post_init__(self) -> None:
+        assert 0 < self.low <= self.high
+
+    def __call__(self, tensor: torch.Tensor) -> torch.Tensor:
+        if self.p <= 0 or np.random.rand() >= self.p:
+            return tensor
+        gains = np.random.uniform(self.low, self.high, size=tensor.shape[1:])
+        return tensor * torch.as_tensor(gains, dtype=tensor.dtype)
+
+
+@dataclass
+class GaussianNoise:
+    """Adds white Gaussian noise at a signal-to-noise ratio sampled uniformly
+    from ``snr_db`` (in dB). The noise is scaled to the signal power of each
+    channel within the window. The input must be of shape (T, ...).
+
+    Args:
+        snr_db (tuple): Range (min, max) of the SNR in dB. (default: (20, 30))
+        p (float): Probability of applying the transform. (default: 1.0)
+    """
+
+    snr_db: Sequence[float] = (20.0, 30.0)
+    p: float = 1.0
+
+    def __post_init__(self) -> None:
+        assert len(self.snr_db) == 2 and self.snr_db[0] <= self.snr_db[1]
+
+    def __call__(self, tensor: torch.Tensor) -> torch.Tensor:
+        if self.p <= 0 or np.random.rand() >= self.p:
+            return tensor
+        snr_db = np.random.uniform(*self.snr_db)
+        signal_power = tensor.pow(2).mean(dim=0, keepdim=True)  # (1, ...)
+        noise_std = torch.sqrt(signal_power / (10 ** (snr_db / 10)))
+        return tensor + torch.randn_like(tensor) * noise_std
+
+
+@dataclass
+class TimeStretch:
+    """Stretches the window in time by a factor sampled uniformly from
+    [``low``, ``high``] via band-limited resampling, simulating faster or
+    slower typing. A factor > 1 lengthens the window (slower typing) and a
+    factor < 1 shortens it. The input must be of shape (T, ...).
+
+    Labels need no adjustment: the whole window (including its contextual
+    padding) is stretched uniformly, so it still contains exactly the same
+    keystrokes in the same order, and CTC labels carry no timing.
+
+    Args:
+        low (float): Minimum stretch factor. (default: 0.9)
+        high (float): Maximum stretch factor. (default: 1.1)
+        resolution (int): The factor is quantized to multiples of
+            1 / ``resolution`` to keep resampling kernels small. (default: 100)
+        p (float): Probability of applying the transform. (default: 1.0)
+    """
+
+    low: float = 0.9
+    high: float = 1.1
+    resolution: int = 100
+    p: float = 1.0
+
+    def __post_init__(self) -> None:
+        assert 0 < self.low <= self.high
+
+    def __call__(self, tensor: torch.Tensor) -> torch.Tensor:
+        if self.p <= 0 or np.random.rand() >= self.p:
+            return tensor
+        factor = np.random.uniform(self.low, self.high)
+        new_freq = int(round(factor * self.resolution))
+        if new_freq == self.resolution:
+            return tensor
+        x = tensor.movedim(0, -1)  # (T, ...) -> (..., T)
+        x = torchaudio.functional.resample(x, self.resolution, new_freq)
+        return x.movedim(-1, 0)  # (..., T) -> (T, ...)
+
+
+@dataclass
 class LogSpectrogram:
     """Creates log10-scaled spectrogram from an EMG signal. In the case of
     multi-channeled signal, the channels are treated independently.
@@ -243,3 +334,42 @@ class SpecAugment:
 
         # (..., C, freq, T) -> (T, ..., C, freq)
         return x.movedim(-1, 0)
+
+
+@dataclass
+class Resample:
+    """Resamples raw EMG of shape (T, ...) along time from ``orig_freq`` to
+    ``new_freq`` Hz. Apply before ``LogSpectrogram``.
+
+    By default this uses ``torchaudio.functional.resample`` (windowed sinc
+    with a built-in anti-aliasing low-pass filter). With ``naive=True`` it
+    keeps every k-th sample with no filter, so content above the new Nyquist
+    frequency aliases into the band (the comparison for Exp C, #10).
+
+    Args:
+        orig_freq (int): Input sampling rate in Hz. (default: 2000)
+        new_freq (int): Output sampling rate in Hz. Must divide
+            ``orig_freq``. (default: 2000, a no-op)
+        naive (bool): Decimate without filtering. (default: False)
+    """
+
+    orig_freq: int = 2000
+    new_freq: int = 2000
+    naive: bool = False
+
+    def __post_init__(self) -> None:
+        if self.new_freq <= 0 or self.orig_freq % self.new_freq != 0:
+            raise ValueError(
+                f"new_freq ({self.new_freq}) must divide "
+                f"orig_freq ({self.orig_freq})"
+            )
+        self.factor = self.orig_freq // self.new_freq
+
+    def __call__(self, tensor: torch.Tensor) -> torch.Tensor:
+        if self.factor == 1:
+            return tensor
+        if self.naive:
+            return tensor[:: self.factor]
+        x = tensor.movedim(0, -1)  # (T, ...) -> (..., T)
+        x = torchaudio.functional.resample(x, self.orig_freq, self.new_freq)
+        return x.movedim(-1, 0).contiguous()  # (T / factor, ...)
