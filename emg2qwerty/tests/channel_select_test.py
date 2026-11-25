@@ -13,7 +13,13 @@ from hydra import compose, initialize_config_dir
 from hydra.utils import get_class, instantiate
 
 from emg2qwerty.resolvers import num_hands, num_selected_channels
-from emg2qwerty.transforms import ChannelSelect, Compose, RandomBandRotation
+from emg2qwerty.transforms import (
+    ChannelDropout,
+    ChannelSelect,
+    Compose,
+    RandomBandRotation,
+    ZeroChannels,
+)
 
 CONFIG_DIR = str(Path(__file__).resolve().parents[2] / "config")
 T = 8000 + 1800 + 200  # training window + padding, in 2 kHz samples
@@ -205,3 +211,31 @@ def test_print_shapes_through_pipeline(overrides):
     for split in ["train", "val"]:
         print(f"\n{' '.join(overrides)}, {split} pipeline")
         _run(cfg, split, verbose=True)
+
+
+def test_zero_channels():
+    x = _emg() + 1  # no zeros to begin with
+    y = ZeroChannels(left=[0, 15], right=[3])(x)
+    assert y.shape == x.shape
+    assert (y == 0).sum() == 3
+    assert y[0, 0, 0] == 0 and y[0, 0, 15] == 0 and y[0, 1, 3] == 0
+    assert torch.equal(ZeroChannels()(x), x)
+    assert (x != 0).all()  # the input is not modified in place
+
+
+def test_channel_dropout():
+    x = torch.ones(100, 2, 16)
+    assert torch.equal(ChannelDropout(p=0.0, rate=0.5)(x), x)  # off by default
+    np.random.seed(0)
+    y = ChannelDropout(p=1.0, rate=0.5)(x)
+    dead = (y == 0).all(dim=0)  # whole channels, over all time steps
+    assert ((y == 0) == dead).all()
+    assert 0 < dead.sum() < 32
+
+
+def test_channel_dropout_is_train_only():
+    cfg = _compose("channel_dropout.p=1.0")
+    train = [t._target_.rsplit(".", 1)[-1] for t in cfg.transforms.train]
+    val = [t._target_.rsplit(".", 1)[-1] for t in cfg.transforms.val]
+    assert train.index("ChannelDropout") == train.index("LogSpectrogram") - 1
+    assert "ChannelDropout" not in val
