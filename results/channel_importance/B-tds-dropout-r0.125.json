@@ -1,0 +1,630 @@
+{
+ "exp_id": "B-tds-dropout-r0.125",
+ "ckpt": "logs/2026-11-25/01-37-15_B-tds-dropout-r0.125/checkpoints/epoch=39-step=4800.ckpt",
+ "split": "val",
+ "full": {
+  "cer": 34.27,
+  "cer_left": 36.26,
+  "cer_right": 42.82,
+  "cer_other": 13.24
+ },
+ "raw": {
+  "channels": [
+   {
+    "hand": "left",
+    "channel": 0,
+    "cer": 34.98,
+    "cer_left": 37.83,
+    "cer_right": 42.36,
+    "cer_other": 13.85,
+    "delta_cer": 0.71
+   },
+   {
+    "hand": "left",
+    "channel": 1,
+    "cer": 35.05,
+    "cer_left": 38.24,
+    "cer_right": 42.29,
+    "cer_other": 13.24,
+    "delta_cer": 0.78
+   },
+   {
+    "hand": "left",
+    "channel": 2,
+    "cer": 35.14,
+    "cer_left": 38.24,
+    "cer_right": 42.82,
+    "cer_other": 12.76,
+    "delta_cer": 0.87
+   },
+   {
+    "hand": "left",
+    "channel": 3,
+    "cer": 35.11,
+    "cer_left": 38.47,
+    "cer_right": 42.42,
+    "cer_other": 12.76,
+    "delta_cer": 0.84
+   },
+   {
+    "hand": "left",
+    "channel": 4,
+    "cer": 35.62,
+    "cer_left": 38.93,
+    "cer_right": 43.15,
+    "cer_other": 13.0,
+    "delta_cer": 1.35
+   },
+   {
+    "hand": "left",
+    "channel": 5,
+    "cer": 35.93,
+    "cer_left": 39.48,
+    "cer_right": 42.82,
+    "cer_other": 13.85,
+    "delta_cer": 1.66
+   },
+   {
+    "hand": "left",
+    "channel": 6,
+    "cer": 35.33,
+    "cer_left": 38.89,
+    "cer_right": 42.49,
+    "cer_other": 12.76,
+    "delta_cer": 1.06
+   },
+   {
+    "hand": "left",
+    "channel": 7,
+    "cer": 35.22,
+    "cer_left": 38.66,
+    "cer_right": 42.42,
+    "cer_other": 12.88,
+    "delta_cer": 0.95
+   },
+   {
+    "hand": "left",
+    "channel": 8,
+    "cer": 34.34,
+    "cer_left": 36.82,
+    "cer_right": 42.49,
+    "cer_other": 12.76,
+    "delta_cer": 0.07
+   },
+   {
+    "hand": "left",
+    "channel": 9,
+    "cer": 35.0,
+    "cer_left": 37.6,
+    "cer_right": 43.21,
+    "cer_other": 13.0,
+    "delta_cer": 0.73
+   },
+   {
+    "hand": "left",
+    "channel": 10,
+    "cer": 34.85,
+    "cer_left": 37.05,
+    "cer_right": 43.54,
+    "cer_other": 13.0,
+    "delta_cer": 0.58
+   },
+   {
+    "hand": "left",
+    "channel": 11,
+    "cer": 34.78,
+    "cer_left": 37.23,
+    "cer_right": 43.15,
+    "cer_other": 12.88,
+    "delta_cer": 0.51
+   },
+   {
+    "hand": "left",
+    "channel": 12,
+    "cer": 34.36,
+    "cer_left": 36.63,
+    "cer_right": 42.82,
+    "cer_other": 12.76,
+    "delta_cer": 0.09
+   },
+   {
+    "hand": "left",
+    "channel": 13,
+    "cer": 34.09,
+    "cer_left": 36.77,
+    "cer_right": 42.03,
+    "cer_other": 12.39,
+    "delta_cer": -0.18
+   },
+   {
+    "hand": "left",
+    "channel": 14,
+    "cer": 34.56,
+    "cer_left": 37.46,
+    "cer_right": 42.09,
+    "cer_other": 13.0,
+    "delta_cer": 0.29
+   },
+   {
+    "hand": "left",
+    "channel": 15,
+    "cer": 34.43,
+    "cer_left": 36.82,
+    "cer_right": 42.49,
+    "cer_other": 13.24,
+    "delta_cer": 0.16
+   },
+   {
+    "hand": "right",
+    "channel": 0,
+    "cer": 35.0,
+    "cer_left": 36.49,
+    "cer_right": 44.33,
+    "cer_other": 13.85,
+    "delta_cer": 0.73
+   },
+   {
+    "hand": "right",
+    "channel": 1,
+    "cer": 34.65,
+    "cer_left": 36.17,
+    "cer_right": 44.01,
+    "cer_other": 13.37,
+    "delta_cer": 0.38
+   },
+   {
+    "hand": "right",
+    "channel": 2,
+    "cer": 34.34,
+    "cer_left": 35.9,
+    "cer_right": 43.08,
+    "cer_other": 14.09,
+    "delta_cer": 0.07
+   },
+   {
+    "hand": "right",
+    "channel": 3,
+    "cer": 34.67,
+    "cer_left": 36.59,
+    "cer_right": 43.61,
+    "cer_other": 13.12,
+    "delta_cer": 0.4
+   },
+   {
+    "hand": "right",
+    "channel": 4,
+    "cer": 35.31,
+    "cer_left": 36.68,
+    "cer_right": 44.86,
+    "cer_other": 14.09,
+    "delta_cer": 1.04
+   },
+   {
+    "hand": "right",
+    "channel": 5,
+    "cer": 34.38,
+    "cer_left": 36.72,
+    "cer_right": 42.75,
+    "cer_other": 12.76,
+    "delta_cer": 0.11
+   },
+   {
+    "hand": "right",
+    "channel": 6,
+    "cer": 34.07,
+    "cer_left": 36.08,
+    "cer_right": 42.62,
+    "cer_other": 13.0,
+    "delta_cer": -0.2
+   },
+   {
+    "hand": "right",
+    "channel": 7,
+    "cer": 34.4,
+    "cer_left": 36.72,
+    "cer_right": 42.82,
+    "cer_other": 12.76,
+    "delta_cer": 0.13
+   },
+   {
+    "hand": "right",
+    "channel": 8,
+    "cer": 35.0,
+    "cer_left": 36.26,
+    "cer_right": 43.81,
+    "cer_other": 15.43,
+    "delta_cer": 0.73
+   },
+   {
+    "hand": "right",
+    "channel": 9,
+    "cer": 34.94,
+    "cer_left": 37.09,
+    "cer_right": 42.95,
+    "cer_other": 14.46,
+    "delta_cer": 0.67
+   },
+   {
+    "hand": "right",
+    "channel": 10,
+    "cer": 34.76,
+    "cer_left": 36.26,
+    "cer_right": 43.41,
+    "cer_other": 14.82,
+    "delta_cer": 0.49
+   },
+   {
+    "hand": "right",
+    "channel": 11,
+    "cer": 34.91,
+    "cer_left": 36.72,
+    "cer_right": 43.28,
+    "cer_other": 14.7,
+    "delta_cer": 0.64
+   },
+   {
+    "hand": "right",
+    "channel": 12,
+    "cer": 34.85,
+    "cer_left": 36.68,
+    "cer_right": 43.81,
+    "cer_other": 13.49,
+    "delta_cer": 0.58
+   },
+   {
+    "hand": "right",
+    "channel": 13,
+    "cer": 34.8,
+    "cer_left": 36.31,
+    "cer_right": 44.01,
+    "cer_other": 13.85,
+    "delta_cer": 0.53
+   },
+   {
+    "hand": "right",
+    "channel": 14,
+    "cer": 34.76,
+    "cer_left": 36.13,
+    "cer_right": 43.94,
+    "cer_other": 14.22,
+    "delta_cer": 0.49
+   },
+   {
+    "hand": "right",
+    "channel": 15,
+    "cer": 34.65,
+    "cer_left": 36.86,
+    "cer_right": 43.41,
+    "cer_other": 12.64,
+    "delta_cer": 0.38
+   }
+  ],
+  "dead8": {
+   "removed": [
+    1,
+    3,
+    5,
+    7,
+    9,
+    11,
+    13,
+    15
+   ],
+   "cer": 46.17,
+   "cer_left": 50.44,
+   "cer_right": 52.24,
+   "cer_other": 23.69,
+   "delta_cer": 11.9
+  }
+ },
+ "mean": {
+  "channels": [
+   {
+    "hand": "left",
+    "channel": 0,
+    "cer": 34.16,
+    "cer_left": 36.91,
+    "cer_right": 41.77,
+    "cer_other": 12.88,
+    "delta_cer": -0.11
+   },
+   {
+    "hand": "left",
+    "channel": 1,
+    "cer": 33.78,
+    "cer_left": 35.9,
+    "cer_right": 42.16,
+    "cer_other": 12.76,
+    "delta_cer": -0.49
+   },
+   {
+    "hand": "left",
+    "channel": 2,
+    "cer": 34.23,
+    "cer_left": 37.18,
+    "cer_right": 41.83,
+    "cer_other": 12.39,
+    "delta_cer": -0.04
+   },
+   {
+    "hand": "left",
+    "channel": 3,
+    "cer": 34.56,
+    "cer_left": 37.55,
+    "cer_right": 42.36,
+    "cer_other": 12.27,
+    "delta_cer": 0.29
+   },
+   {
+    "hand": "left",
+    "channel": 4,
+    "cer": 35.02,
+    "cer_left": 38.84,
+    "cer_right": 42.03,
+    "cer_other": 12.03,
+    "delta_cer": 0.75
+   },
+   {
+    "hand": "left",
+    "channel": 5,
+    "cer": 35.4,
+    "cer_left": 39.67,
+    "cer_right": 41.83,
+    "cer_other": 12.27,
+    "delta_cer": 1.13
+   },
+   {
+    "hand": "left",
+    "channel": 6,
+    "cer": 34.51,
+    "cer_left": 37.83,
+    "cer_right": 41.9,
+    "cer_other": 12.15,
+    "delta_cer": 0.24
+   },
+   {
+    "hand": "left",
+    "channel": 7,
+    "cer": 34.45,
+    "cer_left": 37.23,
+    "cer_right": 42.42,
+    "cer_other": 12.39,
+    "delta_cer": 0.18
+   },
+   {
+    "hand": "left",
+    "channel": 8,
+    "cer": 33.96,
+    "cer_left": 35.99,
+    "cer_right": 42.56,
+    "cer_other": 12.76,
+    "delta_cer": -0.31
+   },
+   {
+    "hand": "left",
+    "channel": 9,
+    "cer": 34.09,
+    "cer_left": 36.63,
+    "cer_right": 42.09,
+    "cer_other": 12.64,
+    "delta_cer": -0.18
+   },
+   {
+    "hand": "left",
+    "channel": 10,
+    "cer": 34.36,
+    "cer_left": 37.14,
+    "cer_right": 42.03,
+    "cer_other": 12.88,
+    "delta_cer": 0.09
+   },
+   {
+    "hand": "left",
+    "channel": 11,
+    "cer": 35.14,
+    "cer_left": 38.43,
+    "cer_right": 42.56,
+    "cer_other": 12.76,
+    "delta_cer": 0.87
+   },
+   {
+    "hand": "left",
+    "channel": 12,
+    "cer": 34.91,
+    "cer_left": 38.24,
+    "cer_right": 42.29,
+    "cer_other": 12.52,
+    "delta_cer": 0.64
+   },
+   {
+    "hand": "left",
+    "channel": 13,
+    "cer": 35.05,
+    "cer_left": 37.83,
+    "cer_right": 43.28,
+    "cer_other": 12.52,
+    "delta_cer": 0.78
+   },
+   {
+    "hand": "left",
+    "channel": 14,
+    "cer": 34.98,
+    "cer_left": 38.38,
+    "cer_right": 42.49,
+    "cer_other": 12.15,
+    "delta_cer": 0.71
+   },
+   {
+    "hand": "left",
+    "channel": 15,
+    "cer": 34.76,
+    "cer_left": 37.37,
+    "cer_right": 42.95,
+    "cer_other": 12.76,
+    "delta_cer": 0.49
+   },
+   {
+    "hand": "right",
+    "channel": 0,
+    "cer": 34.2,
+    "cer_left": 36.59,
+    "cer_right": 42.03,
+    "cer_other": 13.49,
+    "delta_cer": -0.07
+   },
+   {
+    "hand": "right",
+    "channel": 1,
+    "cer": 34.51,
+    "cer_left": 36.31,
+    "cer_right": 43.08,
+    "cer_other": 13.97,
+    "delta_cer": 0.24
+   },
+   {
+    "hand": "right",
+    "channel": 2,
+    "cer": 34.87,
+    "cer_left": 35.99,
+    "cer_right": 43.48,
+    "cer_other": 16.04,
+    "delta_cer": 0.6
+   },
+   {
+    "hand": "right",
+    "channel": 3,
+    "cer": 34.8,
+    "cer_left": 36.36,
+    "cer_right": 44.01,
+    "cer_other": 13.73,
+    "delta_cer": 0.53
+   },
+   {
+    "hand": "right",
+    "channel": 4,
+    "cer": 35.2,
+    "cer_left": 36.4,
+    "cer_right": 45.45,
+    "cer_other": 13.12,
+    "delta_cer": 0.93
+   },
+   {
+    "hand": "right",
+    "channel": 5,
+    "cer": 34.56,
+    "cer_left": 36.4,
+    "cer_right": 43.81,
+    "cer_other": 12.64,
+    "delta_cer": 0.29
+   },
+   {
+    "hand": "right",
+    "channel": 6,
+    "cer": 34.14,
+    "cer_left": 36.22,
+    "cer_right": 43.02,
+    "cer_other": 12.27,
+    "delta_cer": -0.13
+   },
+   {
+    "hand": "right",
+    "channel": 7,
+    "cer": 33.89,
+    "cer_left": 36.54,
+    "cer_right": 42.09,
+    "cer_other": 11.79,
+    "delta_cer": -0.38
+   },
+   {
+    "hand": "right",
+    "channel": 8,
+    "cer": 33.92,
+    "cer_left": 36.63,
+    "cer_right": 42.29,
+    "cer_other": 11.3,
+    "delta_cer": -0.35
+   },
+   {
+    "hand": "right",
+    "channel": 9,
+    "cer": 34.36,
+    "cer_left": 37.09,
+    "cer_right": 42.49,
+    "cer_other": 12.15,
+    "delta_cer": 0.09
+   },
+   {
+    "hand": "right",
+    "channel": 10,
+    "cer": 34.49,
+    "cer_left": 36.36,
+    "cer_right": 43.41,
+    "cer_other": 13.12,
+    "delta_cer": 0.22
+   },
+   {
+    "hand": "right",
+    "channel": 11,
+    "cer": 34.36,
+    "cer_left": 36.26,
+    "cer_right": 42.62,
+    "cer_other": 14.09,
+    "delta_cer": 0.09
+   },
+   {
+    "hand": "right",
+    "channel": 12,
+    "cer": 33.96,
+    "cer_left": 36.03,
+    "cer_right": 41.9,
+    "cer_other": 13.85,
+    "delta_cer": -0.31
+   },
+   {
+    "hand": "right",
+    "channel": 13,
+    "cer": 34.54,
+    "cer_left": 35.71,
+    "cer_right": 43.81,
+    "cer_other": 14.34,
+    "delta_cer": 0.27
+   },
+   {
+    "hand": "right",
+    "channel": 14,
+    "cer": 34.09,
+    "cer_left": 36.03,
+    "cer_right": 42.89,
+    "cer_other": 12.76,
+    "delta_cer": -0.18
+   },
+   {
+    "hand": "right",
+    "channel": 15,
+    "cer": 34.23,
+    "cer_left": 36.26,
+    "cer_right": 42.95,
+    "cer_other": 12.76,
+    "delta_cer": -0.04
+   }
+  ],
+  "dead8": {
+   "removed": [
+    1,
+    3,
+    5,
+    7,
+    9,
+    11,
+    13,
+    15
+   ],
+   "cer": 38.77,
+   "cer_left": 43.17,
+   "cer_right": 45.45,
+   "cer_other": 14.82,
+   "delta_cer": 4.5
+  }
+ },
+ "minutes": 2.2
+}
