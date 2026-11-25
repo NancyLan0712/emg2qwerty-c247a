@@ -1,0 +1,18 @@
+\begin{table}
+\caption{Architecture comparison (40 epochs, greedy CTC decoding). Val CER is mean $\pm$ std over seeds; s/epoch only compares on the same GPU.}
+\label{tab:table1_architectures}
+\begin{tabular}{llllll}
+\toprule
+Model & Params (M) & s/epoch (GPU) & Val CER (%) & Test CER (%) & S / D / I (% of errors) \\
+\midrule
+TDS & 5.29 & 28 (RTX 3070 Ti) & 22.43 $\pm$ 0.56 (n=3) & TBD & 60/31/9 \\
+BiLSTM & 5.71 & 36 (RTX 3070 Ti) & 19.07 $\pm$ 1.02 (n=3) & TBD & 67/20/13 \\
+LSTM (uni.) & 5.68 & 26 (RTX 3070 Ti) & 37.44 (n=1) & TBD & 64/25/12 \\
+BiGRU & 5.58 & 43 (RTX 3070 Ti) & 20.29 (n=1) & TBD & 63/24/12 \\
+TDS+BiLSTM & 5.34 & 33 (RTX 3070 Ti) & 18.74 $\pm$ 0.32 (n=3) & TBD & 67/19/13 \\
+Transformer & 3.79 & 50 (Tesla T4) & 37.15 (n=1) & TBD & 33/63/4 \\
+Transformer 6L & 5.37 & 67 (Tesla T4) & 29.02 (n=1) & TBD & 47/45/8 \\
+Conformer & 6.72 & 37 (RTX 3070 Ti) & 15.39 $\pm$ 0.33 (n=3) & TBD & 62/21/17 \\
+\bottomrule
+\end{tabular}
+\end{table}

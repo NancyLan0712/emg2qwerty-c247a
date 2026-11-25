@@ -192,6 +192,15 @@ def short_gpu(name: str) -> str:
     return re.sub(r"^(NVIDIA )?(GeForce )?|( Laptop GPU)|( \(Colab\))", "", name)
 
 
+def fastest_on(seeds: list[dict[str, str]], gpu: str) -> dict[str, str]:
+    """The seed run to take s/epoch from: one on ``gpu`` (TDS's GPU) if any, so
+    the column compares like with like, and the fastest one, since a machine
+    that sleeps or is busy only ever slows a run down."""
+    timed = [r for r in seeds if r["sec_per_epoch"]]
+    same = [r for r in timed if r["hardware"] == gpu] or timed or seeds
+    return min(same, key=lambda r: float(r["sec_per_epoch"] or "inf"))
+
+
 def table1() -> None:
     runs = load_runs()
     rows = []
@@ -201,12 +210,13 @@ def table1() -> None:
             continue
         sdi = sdi_shares([r["exp_id"] for r in seeds])
         first = runs.get(base, seeds[0])
+        timing = fastest_on(seeds, runs["A0"]["hardware"] if "A0" in runs else "")
         rows.append(
             {
                 "Model": label,
                 "Params (M)": f"{int(first['n_params']) / 1e6:.2f}",
-                "s/epoch (GPU)": f"{float(first['sec_per_epoch']):.0f} "
-                f"({short_gpu(first['hardware'])})",
+                "s/epoch (GPU)": f"{float(timing['sec_per_epoch']):.0f} "
+                f"({short_gpu(timing['hardware'])})",
                 "Val CER (%)": fmt(cer_stats(runs, base)),
                 "Test CER (%)": "TBD",
                 "S / D / I (% of errors)": (
@@ -253,7 +263,7 @@ def fig1() -> None:
     ax.set_ylabel("val CER (%)")
     ax.set_ylim(0, 100)
     ax.grid(alpha=0.3)
-    ax.legend(ncol=2, fontsize=7)
+    ax.legend(ncol=3, fontsize=7, loc="upper center", bbox_to_anchor=(0.5, -0.22))
     save(fig, "fig1_val_cer_per_epoch")
 
 
