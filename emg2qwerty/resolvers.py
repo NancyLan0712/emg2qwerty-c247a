@@ -1,7 +1,7 @@
 """OmegaConf resolvers shared by the configs.
 
 Exp C (#18, #10) changes the sampling rate, which changes the STFT size,
-and Exp B (#17, #9) changes the number of channels. Both change the model's
+and Exp B (#17, #9) changes the number of channels and hands. Both change the model's
 ``in_features``, so it is computed from the config in one place.
 """
 
@@ -41,11 +41,30 @@ def scaled_freq_mask_param(base: int, n_fft: int) -> int:
     return max(1, round(int(base) * n_bins / BASELINE_FREQ_BINS))
 
 
+def num_selected_channels(indices, num_channels: int = 16) -> int:
+    """Electrode channels per band kept by ``ChannelSelect(indices)`` (Exp B,
+    #17): all ``num_channels`` for ``None``, else the length of the index list
+    (or of each per-hand list; ``ChannelSelect`` checks they match)."""
+    if indices is None:
+        return int(num_channels)
+    indices = list(indices)
+    if indices and not isinstance(indices[0], int):
+        return len(indices[0])
+    return len(indices)
+
+
+def num_hands(hands) -> int:
+    """Bands kept by ``ChannelSelect(hands=...)``: 2, or 1 for one hand."""
+    return len(list(hands))
+
+
 RESOLVERS = {
     "hop_length_for": hop_length_for,
     "n_fft_for": n_fft_for,
     "spectrogram_in_features": spectrogram_in_features,
     "scaled_freq_mask_param": scaled_freq_mask_param,
+    "num_selected_channels": num_selected_channels,
+    "num_hands": num_hands,
 }
 
 
