@@ -19,6 +19,9 @@ sys.path.insert(0, str(REPO))
 
 from emg2qwerty.runs_log import read_runs  # noqa: E402
 
+# D7 (D1 + every addition that helped) was planned but not run: none of D4-D6
+# lowered val CER. D1 is not a separate run: its runs.csv row points at the
+# A5-conformer checkpoint, so don't count both when aggregating by model.
 RUNS = {
     "D0": "none (no rotation, jitter or SpecAugment)",
     "D1": "default: band rotation + temporal jitter + SpecAugment",
@@ -27,7 +30,6 @@ RUNS = {
     "D4": "D1 + channel gain 0.8-1.2",
     "D5": "D1 + Gaussian noise, SNR 20-30 dB",
     "D6": "D1 + time stretch 0.9-1.1x",
-    "D7": "D1 + all helpful ones",
 }
 COLUMNS = ["run", "augmentation", "train CER", "val CER", "gap", "Δ val vs D1"]
 OUT = REPO / "results" / "tables" / "table2_augmentations"
