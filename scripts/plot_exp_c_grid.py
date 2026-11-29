@@ -13,10 +13,11 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 CHANNELS = [16, 8, 4]
-RATES = [2000, 500, 250]
+RATES = [2000, 1000, 500, 250]
 # (channels per band, sampling rate) -> exp_id
 GRID = {
     (16, 2000): "C-2000",
+    (16, 1000): "C-1000",
     (16, 500): "C-500",
     (16, 250): "C-250",
     (8, 2000): "B-tds-ch8",
@@ -46,13 +47,13 @@ def main() -> None:
         }
 
     colors = {16: "#4C72B0", 8: "#DD8452", 4: "#55A868"}
-    markers = {2000: "o", 500: "s", 250: "^"}
+    markers = {2000: "o", 1000: "D", 500: "s", 250: "^"}
     fig, ax = plt.subplots(figsize=(6, 4))
     for ch in CHANNELS:
         pts = [
-            (bandwidth(ch, fs), cer[GRID[(ch, fs)]], fs)
+            (bandwidth(ch, fs), cer[GRID.get((ch, fs))], fs)
             for fs in RATES
-            if GRID[(ch, fs)] in cer
+            if GRID.get((ch, fs)) in cer
         ]
         if not pts:
             continue
@@ -82,7 +83,7 @@ def main() -> None:
     for ch in CHANNELS:
         cells = []
         for fs in RATES:
-            exp_id = GRID[(ch, fs)]
+            exp_id = GRID.get((ch, fs))
             bw = bandwidth(ch, fs)
             cells.append(
                 f"{cer[exp_id]:.2f} ({bw:,})" if exp_id in cer else f"– ({bw:,})"
