@@ -2,8 +2,15 @@
 # Sampling rate the model sees (Hz). Exp C sweeps it, e.g. sampling_rate=500;
 # n_fft / hop_length follow so the spectrogram stays at 125 frames/s.
 sampling_rate: 2000
-# Electrode channels per band; in_features is computed from it and n_fft.
-num_channels: 16
+# Exp B (#17, #9): hands (bands) and electrode channels the model sees.
+# hands=[left] drops the right band. channels lists the electrode indices kept
+# per hand (null keeps all 16), e.g. channels=[0,2,4,6,8,10,12,14], or one
+# list per hand: channels=[[0,4,8,12],[2,6,10,14]].
+hands: [left, right]
+channels: null
+# Derived; in_features is computed from num_channels and n_fft.
+num_channels: ${num_selected_channels:${channels}}
+num_bands: ${num_hands:${hands}}
 
 to_tensor:
   _target_: emg2qwerty.transforms.ToTensor
@@ -18,6 +25,13 @@ band_rotation:
 temporal_jitter:
   _target_: emg2qwerty.transforms.TemporalAlignmentJitter
   max_offset: 120  # Max 60ms jitter for 2kHz EMG
+
+# Exp B: keep only `hands` and `channels`. After band_rotation (rotate the full
+# ring) and temporal_jitter (needs both bands), before the spectrogram.
+channel_select:
+  _target_: emg2qwerty.transforms.ChannelSelect
+  indices: ${channels}
+  hands: ${hands}
 
 # Exp C: resample raw EMG from 2 kHz to sampling_rate (a no-op at 2000).
 # naive=true decimates without the anti-aliasing filter (aliasing baseline).
@@ -46,6 +60,13 @@ gaussian_noise:
   snr_db: [20, 30]
   p: 0.0
 
+# Exp B (#9): train-only dead-electrode augmentation. Off by default; e.g.
+# channel_dropout.p=0.5 channel_dropout.rate=0.5
+channel_dropout:
+  _target_: emg2qwerty.transforms.ChannelDropout
+  p: 0.0
+  rate: 0.25
+
 logspec:
   _target_: emg2qwerty.transforms.LogSpectrogram
   n_fft: ${n_fft_for:${sampling_rate}}  # 64 at 2 kHz
@@ -63,15 +84,18 @@ transforms:
     - ${to_tensor}
     - ${band_rotation}
     - ${temporal_jitter}
+    - ${channel_select}
     - ${resample}
     - ${time_stretch}
     - ${channel_gain}
     - ${gaussian_noise}
+    - ${channel_dropout}
     - ${logspec}
     - ${specaug}
 
   val:
     - ${to_tensor}
+    - ${channel_select}
     - ${resample}
     - ${logspec}
 

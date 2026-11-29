@@ -2,6 +2,8 @@
 module:
   _target_: emg2qwerty.lightning.RNNCTCModule
   in_features: ${spectrogram_in_features:${logspec.n_fft},${num_channels}}  # (n_fft // 2 + 1) * channels = 528 at 2 kHz
+  num_bands: ${num_bands}  # 2, or 1 with hands=[left] / [right]
+  electrode_channels: ${num_channels}  # 16 unless channels= selects fewer
   mlp_features: [384]
   rnn_type: gru
   hidden_size: 256
