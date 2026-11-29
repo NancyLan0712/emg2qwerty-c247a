@@ -75,15 +75,29 @@ def main() -> None:
         lines.append(f"| {name} | " + " | ".join(cells) + " |")
 
     ax.axvline(900, color="grey", linestyle="--", linewidth=1)
-    ax.text(900, ax.get_ylim()[1], " 2 × 450 Hz", va="top", fontsize=8, color="grey")
+    ax.text(
+        900,
+        ax.get_ylim()[1] - 1,
+        " 2 × 450 Hz\n (EMG band edge)",
+        va="top",
+        fontsize=8,
+        color="grey",
+    )
     ax.set_xscale("log")
     ax.set_xticks(RATES)
     ax.set_xticklabels([str(fs) for fs in RATES])
     ax.minorticks_off()
     ax.invert_xaxis()
+    top = ax.secondary_xaxis("top", functions=(lambda x: x / 2, lambda x: x * 2))
+    top.set_xticks([fs / 2 for fs in RATES])
+    top.set_xticklabels([f"{fs / 2:g}" for fs in RATES])
+    top.minorticks_off()
+    top.set_xlabel("Nyquist frequency (Hz): highest frequency kept", fontsize=9)
     ax.set_xlabel("sampling rate (Hz, log scale)")
     ax.set_ylabel("best val CER (%)")
-    ax.set_title("Exp C: CER vs. sampling rate (seed 1501, 40 epochs)", fontsize=10)
+    ax.set_title(
+        "Exp C: CER vs. sampling rate (seed 1501, 40 epochs)", fontsize=10, pad=8
+    )
     ax.legend(fontsize=8)
     fig.tight_layout()
     out = REPO / "results" / "figs" / "exp_c_cer_vs_fs.png"
