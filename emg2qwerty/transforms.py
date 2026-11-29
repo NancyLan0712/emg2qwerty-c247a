@@ -373,3 +373,136 @@ class Resample:
         x = tensor.movedim(0, -1)  # (T, ...) -> (..., T)
         x = torchaudio.functional.resample(x, self.orig_freq, self.new_freq)
         return x.movedim(-1, 0).contiguous()  # (T / factor, ...)
+
+
+HANDS = ("left", "right")  # band order of ToTensor(fields=[emg_left, emg_right])
+
+
+@dataclass
+class ChannelSelect:
+    """Keeps a subset of hands (bands) and electrode channels of raw EMG of
+    shape (T, bands=2, channels=16), for the channel ablations of Exp B (#9).
+    Returns (T, len(hands), #channels).
+
+    Apply it after ``RandomBandRotation`` (so rotation acts on the full ring
+    of electrodes) and ``TemporalAlignmentJitter`` (which needs both bands),
+    and before ``LogSpectrogram``.
+
+    Args:
+        indices (list): Electrode indices to keep, in order. Either one list
+            used for every kept hand, or one list per kept hand (in the order
+            of ``hands``, all the same length). ``None`` keeps all channels.
+            (default: None)
+        hands (list): Hands to keep, a subset of ``("left", "right")`` in
+            any order. (default: both)
+        num_channels (int): Electrode channels per band in the input.
+            (default: 16)
+    """
+
+    # Any: OmegaConf (train.py merges the built transforms into a config)
+    # can't type a union of containers.
+    indices: Any = None
+    hands: Sequence[str] = HANDS
+    num_channels: int = 16
+
+    def __post_init__(self) -> None:
+        self.hands = list(self.hands)
+        if not self.hands or len(set(self.hands)) != len(self.hands):
+            raise ValueError(f"hands must be non-empty and unique, got {self.hands}")
+        unknown = set(self.hands) - set(HANDS)
+        if unknown:
+            raise ValueError(f"Unknown hands {sorted(unknown)}, expected {HANDS}")
+        self.band_indices = [HANDS.index(hand) for hand in self.hands]
+
+        per_hand = channel_indices_per_hand(self.indices, len(self.hands))
+        for idx in per_hand:
+            if idx is None:
+                continue
+            if len(set(idx)) != len(idx):
+                raise ValueError(f"Duplicate channel indices: {idx}")
+            if not all(0 <= i < self.num_channels for i in idx):
+                raise ValueError(
+                    f"Channel indices must be in [0, {self.num_channels}), got {idx}"
+                )
+        self.per_hand = per_hand
+
+    def __call__(self, tensor: torch.Tensor) -> torch.Tensor:
+        assert tensor.shape[1:] == (len(HANDS), self.num_channels), tensor.shape
+        bands = []
+        for band, idx in zip(self.band_indices, self.per_hand):
+            x = tensor[:, band]  # (T, C)
+            bands.append(x if idx is None else x[:, list(idx)])
+        return torch.stack(bands, dim=1)  # (T, len(hands), #channels)
+
+
+def channel_indices_per_hand(
+    indices: Sequence[int] | Sequence[Sequence[int]] | None, num_hands: int
+) -> list[list[int] | None]:
+    """``ChannelSelect``'s ``indices`` as one list (or ``None``) per hand.
+    Per-hand lists must all have the same length, so the bands still stack."""
+    if indices is None:
+        return [None] * num_hands
+    items: list[Any] = list(indices)
+    if not items:
+        raise ValueError("indices must not be empty (use None to keep all)")
+    if all(isinstance(i, int) for i in items):
+        return [[int(i) for i in items] for _ in range(num_hands)]
+    per_hand: list[list[int] | None] = [[int(i) for i in idx] for idx in items]
+    if len(per_hand) != num_hands:
+        raise ValueError(
+            f"Got {len(per_hand)} per-hand index lists for {num_hands} hands"
+        )
+    if len({len(idx or []) for idx in per_hand}) != 1:
+        raise ValueError(f"Per-hand index lists differ in length: {per_hand}")
+    return per_hand
+
+
+@dataclass
+class ZeroChannels:
+    """Sets the given electrode channels of raw EMG of shape (T, bands=2,
+    channels) to 0, simulating dead electrodes at evaluation time without
+    changing the model's input shape (Exp B, #9: per-electrode importance and
+    robustness to sensor failure). Apply it right after ``ToTensor``.
+
+    Args:
+        left (list): Electrode indices of the left band to zero. (default: none)
+        right (list): Electrode indices of the right band to zero.
+            (default: none)
+    """
+
+    left: Sequence[int] = ()
+    right: Sequence[int] = ()
+
+    def __call__(self, tensor: torch.Tensor) -> torch.Tensor:
+        assert tensor.shape[1] == len(HANDS), tensor.shape
+        tensor = tensor.clone()
+        for band, idx in enumerate([self.left, self.right]):
+            if len(idx) > 0:
+                tensor[:, band, list(idx)] = 0
+        return tensor
+
+
+@dataclass
+class ChannelDropout:
+    """Train-only augmentation for robustness to dead electrodes (Exp B, #9
+    step 4): with probability ``p`` per window, sets each electrode channel's
+    raw EMG to 0 independently with probability ``rate``. The input must be of
+    shape (T, ...). Apply it last among the raw-EMG augmentations (after
+    ``GaussianNoise``, which would otherwise un-zero the channel).
+
+    Args:
+        p (float): Probability of applying the transform. (default: 1.0)
+        rate (float): Fraction of channels dropped when applied. (default: 0.25)
+    """
+
+    p: float = 1.0
+    rate: float = 0.25
+
+    def __post_init__(self) -> None:
+        assert 0 <= self.rate < 1
+
+    def __call__(self, tensor: torch.Tensor) -> torch.Tensor:
+        if self.p <= 0 or np.random.rand() >= self.p:
+            return tensor
+        keep = np.random.rand(*tensor.shape[1:]) >= self.rate
+        return tensor * torch.as_tensor(keep, dtype=tensor.dtype)
