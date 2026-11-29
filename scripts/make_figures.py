@@ -151,7 +151,9 @@ def save_table(df: pd.DataFrame, name: str, caption: str) -> None:
     here; ``caption`` is LaTeX already and is written as given."""
     TABLES.mkdir(parents=True, exist_ok=True)
     df.to_csv(TABLES / f"{name}.csv", index=False, encoding="utf-8")
-    tex = df.rename(columns=latex_text).map(latex_text)
+    # Series.map per column: DataFrame.map needs pandas >= 2.1, and
+    # environment.yml (CI) pins 2.0.3.
+    tex = df.rename(columns=latex_text).apply(lambda col: col.map(latex_text))
     latex = tex.to_latex(
         index=False, escape=False, caption=caption, label=f"tab:{name}"
     )
