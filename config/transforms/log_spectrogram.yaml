@@ -60,6 +60,13 @@ gaussian_noise:
   snr_db: [20, 30]
   p: 0.0
 
+# Exp B (#9): train-only dead-electrode augmentation. Off by default; e.g.
+# channel_dropout.p=0.5 channel_dropout.rate=0.5
+channel_dropout:
+  _target_: emg2qwerty.transforms.ChannelDropout
+  p: 0.0
+  rate: 0.25
+
 logspec:
   _target_: emg2qwerty.transforms.LogSpectrogram
   n_fft: ${n_fft_for:${sampling_rate}}  # 64 at 2 kHz
@@ -82,6 +89,7 @@ transforms:
     - ${time_stretch}
     - ${channel_gain}
     - ${gaussian_noise}
+    - ${channel_dropout}
     - ${logspec}
     - ${specaug}
 

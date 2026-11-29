@@ -477,3 +477,54 @@ def channel_indices_per_hand(
     if len({len(idx or []) for idx in per_hand}) != 1:
         raise ValueError(f"Per-hand index lists differ in length: {per_hand}")
     return per_hand
+
+
+@dataclass
+class ZeroChannels:
+    """Sets the given electrode channels of raw EMG of shape (T, bands=2,
+    channels) to 0, simulating dead electrodes at evaluation time without
+    changing the model's input shape (Exp B, #9: per-electrode importance and
+    robustness to sensor failure). Apply it right after ``ToTensor``.
+
+    Args:
+        left (list): Electrode indices of the left band to zero. (default: none)
+        right (list): Electrode indices of the right band to zero.
+            (default: none)
+    """
+
+    left: Sequence[int] = ()
+    right: Sequence[int] = ()
+
+    def __call__(self, tensor: torch.Tensor) -> torch.Tensor:
+        assert tensor.shape[1] == len(HANDS), tensor.shape
+        tensor = tensor.clone()
+        for band, idx in enumerate([self.left, self.right]):
+            if len(idx) > 0:
+                tensor[:, band, list(idx)] = 0
+        return tensor
+
+
+@dataclass
+class ChannelDropout:
+    """Train-only augmentation for robustness to dead electrodes (Exp B, #9
+    step 4): with probability ``p`` per window, sets each electrode channel's
+    raw EMG to 0 independently with probability ``rate``. The input must be of
+    shape (T, ...). Apply it last among the raw-EMG augmentations (after
+    ``GaussianNoise``, which would otherwise un-zero the channel).
+
+    Args:
+        p (float): Probability of applying the transform. (default: 1.0)
+        rate (float): Fraction of channels dropped when applied. (default: 0.25)
+    """
+
+    p: float = 1.0
+    rate: float = 0.25
+
+    def __post_init__(self) -> None:
+        assert 0 <= self.rate < 1
+
+    def __call__(self, tensor: torch.Tensor) -> torch.Tensor:
+        if self.p <= 0 or np.random.rand() >= self.p:
+            return tensor
+        keep = np.random.rand(*tensor.shape[1:]) >= self.rate
+        return tensor * torch.as_tensor(keep, dtype=tensor.dtype)
