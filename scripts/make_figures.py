@@ -11,8 +11,11 @@ Sources:
   ``<exp_id>-s<seed>`` (e.g. ``A5-conformer-s1502``); the row without a suffix
   is the seed-1501 run. Every number is mean ± std over the seeds found.
 - ``results/preds/<exp_id>_val.json``: S/D/I shares (Table 1).
-- ``results/curves/<exp_id>.csv``: train and val CER per epoch (Fig 1,
-  Table 2's train CER). TensorBoard logs stay on the machine a run trained on,
+- ``results/preds/<exp_id>_train.json``: Table 2's train CER, measured without
+  augmentation (``scripts/evaluate.py --split train``, #11).
+- ``results/curves/<exp_id>.csv``: train and val CER per epoch (Fig 1, and
+  Table 2's train CER for a run with no train-split evaluation, marked with
+  ``*``). TensorBoard logs stay on the machine a run trained on,
   so ``--export-curves`` writes this file for every run in ``runs.csv`` whose
   log folder is on this machine; commit it with the run.
 - ``results/channel_importance/<exp_id>.json`` (Fig 3).
@@ -122,11 +125,37 @@ def save(fig: plt.Figure, name: str) -> None:
     print(f"  results/figs/{name}.pdf (+ .png)")
 
 
+# LaTeX special characters, then the non-ASCII characters that pdflatex's
+# default setup can't typeset (Overleaf: "Unicode character not set up").
+LATEX_ESCAPES = [
+    ("%", r"\%"),
+    ("&", r"\&"),
+    ("#", r"\#"),
+    ("_", r"\_"),
+    ("±", r"$\pm$"),
+    ("Δ", r"$\Delta$"),
+]
+
+
+def latex_text(value: object) -> object:
+    """``value`` with LaTeX's special characters escaped, if it's a string."""
+    if not isinstance(value, str):
+        return value
+    for char, escaped in LATEX_ESCAPES:
+        value = value.replace(char, escaped)
+    return value
+
+
 def save_table(df: pd.DataFrame, name: str, caption: str) -> None:
+    """Write ``df`` as CSV and as a LaTeX table. Headers and cells are escaped
+    here; ``caption`` is LaTeX already and is written as given."""
     TABLES.mkdir(parents=True, exist_ok=True)
-    df.to_csv(TABLES / f"{name}.csv", index=False)
-    latex = df.to_latex(index=False, caption=caption, label=f"tab:{name}")
-    (TABLES / f"{name}.tex").write_text(latex.replace("±", r"$\pm$"))
+    df.to_csv(TABLES / f"{name}.csv", index=False, encoding="utf-8")
+    tex = df.rename(columns=latex_text).map(latex_text)
+    latex = tex.to_latex(
+        index=False, escape=False, caption=caption, label=f"tab:{name}"
+    )
+    (TABLES / f"{name}.tex").write_text(latex, encoding="utf-8")
     print(f"  results/tables/{name}.tex (+ .csv)")
     print(df.to_string(index=False))
 
@@ -150,7 +179,7 @@ def export_curves() -> None:
         val = per_epoch(run_dir, "val/CER")
         train = per_epoch(run_dir, "train/CER")
         out = CURVES / f"{exp_id}.csv"
-        with out.open("w", newline="") as f:
+        with out.open("w", newline="", encoding="utf-8") as f:
             w = csv.writer(f)
             w.writerow(["epoch", "train_cer", "val_cer"])
             # The final validate() on the best checkpoint logs one more val
@@ -178,7 +207,7 @@ def sdi_shares(exp_ids: list[str]) -> tuple[float, float, float] | None:
     for exp_id in exp_ids:
         path = RESULTS / "preds" / f"{exp_id}_val.json"
         if path.exists():
-            sessions = json.loads(path.read_text())["sessions"]
+            sessions = json.loads(path.read_text(encoding="utf-8"))["sessions"]
             pairs += [
                 (r["prediction"], r["target"]) for s in sessions.values() for r in s
             ]
@@ -331,7 +360,7 @@ def fig3(mode: str = "mean") -> None:
     for label, exp_id in IMPORTANCE.items():
         path = RESULTS / "channel_importance" / f"{exp_id}.json"
         if path.exists():
-            d = json.loads(path.read_text())
+            d = json.loads(path.read_text(encoding="utf-8"))
             grids[f"{label} (full CER {d['full']['cer']:.1f})"] = np.array(
                 [
                     [c["delta_cer"] for c in d[mode]["channels"] if c["hand"] == h]
@@ -415,6 +444,37 @@ def fig4() -> None:
 # --- Table 2 ---------------------------------------------------------------
 
 
+# Short labels for Table 2 (the runs.csv descriptions are too long for a table).
+AUGMENTATIONS = {
+    "D0": "none (no rotation, jitter or SpecAugment)",
+    "D1": "default: band rotation + temporal jitter + SpecAugment",
+    "D2": "D1 without band rotation",
+    "D3": "D1 without SpecAugment",
+    "D4": "D1 + channel gain 0.8-1.2",
+    "D5": "D1 + Gaussian noise, SNR 20-30 dB",
+    "D6": "D1 + time stretch 0.9-1.1x",
+    "D7": "D1 + all helpful ones",
+}
+
+
+def train_cer(exp_id: str) -> tuple[float, bool] | None:
+    """A run's train CER and whether it was measured without augmentation.
+
+    #11's train CER is ``scripts/evaluate.py --split train`` (the val
+    transforms, so no augmentation), saved as ``"cer"`` in
+    ``results/preds/<exp_id>_train.json``. Without that file it falls back to
+    the curve's ``train/CER`` at the best val epoch, which was logged on
+    augmented batches.
+    """
+    path = RESULTS / "preds" / f"{exp_id}_train.json"
+    if path.exists():
+        return float(json.loads(path.read_text(encoding="utf-8"))["cer"]), True
+    curve = read_curve(exp_id)
+    if curve is None:
+        return None
+    return float(curve.loc[curve["val_cer"].idxmin(), "train_cer"]), False
+
+
 def table2() -> None:
     runs = load_runs()
     bases = sorted(
@@ -425,34 +485,42 @@ def table2() -> None:
         return
     d1 = cer_stats(runs, "D1")
     rows = []
+    any_augmented = False
     for base in bases:
         val = cer_stats(runs, base)
-        train = [
-            float(c.loc[c["val_cer"].idxmin(), "train_cer"])
-            for r in seeds_of(runs, base)
-            if (c := read_curve(r["exp_id"])) is not None
-        ]
+        found = [t for r in seeds_of(runs, base) if (t := train_cer(r["exp_id"]))]
+        train = [cer for cer, _ in found]
+        augmented = not all(clean for _, clean in found)
+        any_augmented |= bool(found) and augmented
+        mark = "*" if found and augmented else ""
         train_mean = statistics.mean(train) if train else None
+        description = runs[base]["description"] if base in runs else ""
         rows.append(
             {
                 "Run": base,
-                "Augmentation": runs[base]["description"] if base in runs else "",
-                "Train CER (%)": f"{train_mean:.2f}" if train_mean is not None else "–",
+                "Augmentation": AUGMENTATIONS.get(base, description),
+                "Train CER (%)": (
+                    f"{train_mean:.2f}{mark}" if train_mean is not None else "–"
+                ),
                 "Val CER (%)": fmt(val),
                 "Gap": (
-                    f"{val[0] - train_mean:.2f}"
+                    f"{val[0] - train_mean:.2f}{mark}"
                     if val and train_mean is not None
                     else "–"
                 ),
                 "Δ vs D1": f"{val[0] - d1[0]:+.2f}" if val and d1 else "–",
             }
         )
-    save_table(
-        pd.DataFrame(rows),
-        "table2_augmentation",
-        "Augmentation ablation (TDS, 40 epochs). Train CER at the best val "
-        "epoch; gap = val - train.",
+    caption = (
+        "Augmentation ablation (Conformer, 40 epochs). Train CER is measured on "
+        "the train split without augmentation; gap = val $-$ train."
     )
+    if any_augmented:
+        caption += (
+            " *: no train-split evaluation yet, so train CER is the one logged "
+            "during training (on augmented batches) at the best val epoch."
+        )
+    save_table(pd.DataFrame(rows), "table2_augmentation", caption)
 
 
 OUTPUTS: dict[str, Callable[[], None]] = {
