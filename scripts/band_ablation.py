@@ -84,13 +84,20 @@ def main() -> None:
             (r["prediction"], r["target"]) for rows in preds.values() for r in rows
         )
 
-    header = ["band", "bins", "n_bins", "val_cer", "delta_cer"]
+    header = ["band", "bins", "n_bins", "val_cer", "delta_cer", "delta_per_bin"]
     header += [f"{t}_pct" for t in ERROR_TYPES] + ["left_cer", "right_cer"]
     rows: list[list] = []
 
     def add(name: str, bins: str, n_bins: int, s: ErrorSummary, base: float) -> None:
         rows.append(
-            [name, bins, n_bins, round(s.cer, 2), round(s.cer - base, 2)]
+            [
+                name,
+                bins,
+                n_bins,
+                round(s.cer, 2),
+                round(s.cer - base, 2),
+                round((s.cer - base) / n_bins, 2) if n_bins else 0.0,
+            ]
             + [round(s.rate(t), 2) for t in ERROR_TYPES]
             + [round(s.hand_cer("left"), 2), round(s.hand_cer("right"), 2)]
         )
