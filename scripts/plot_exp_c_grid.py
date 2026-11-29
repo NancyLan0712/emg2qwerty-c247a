@@ -68,9 +68,22 @@ def main() -> None:
         )
         for x, y, fs in pts:
             ax.plot(x, y, markers[fs], color=colors[ch], ms=7)
+            ax.annotate(
+                f"{y:.1f}",
+                (x, y),
+                textcoords="offset points",
+                xytext=(7, -11 if ch == 4 else 4),
+                fontsize=7,
+                color=colors[ch],
+            )
     for fs, m in markers.items():
         ax.plot([], [], m, color="grey", label=f"{fs} Hz")
     ax.set_xscale("log")
+    ticks = [2000, 4000, 8000, 16000, 32000, 64000]
+    ax.set_xticks(ticks)
+    ax.set_xticklabels([f"{t // 1000}k" for t in ticks])
+    ax.minorticks_off()
+    ax.set_xlim(1700, 85000)  # room for the point labels
     ax.set_xlabel("data bandwidth (samples/s = channels × 2 bands × fs, log)")
     ax.set_ylabel("best val CER (%)")
     ax.set_title("Exp C × B: TDS, channels × sampling rate (seed 1501)", fontsize=10)
