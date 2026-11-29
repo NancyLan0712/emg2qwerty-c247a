@@ -395,3 +395,85 @@ class TimeAverageFreqBand:
         band = slice(self.lo, self.hi)
         out[..., band] = tensor[..., band].mean(dim=0, keepdim=True)
         return out
+
+
+HANDS = ("left", "right")  # band order of ToTensor(fields=[emg_left, emg_right])
+
+
+@dataclass
+class ChannelSelect:
+    """Keeps a subset of hands (bands) and electrode channels of raw EMG of
+    shape (T, bands=2, channels=16), for the channel ablations of Exp B (#9).
+    Returns (T, len(hands), #channels).
+
+    Apply it after ``RandomBandRotation`` (so rotation acts on the full ring
+    of electrodes) and ``TemporalAlignmentJitter`` (which needs both bands),
+    and before ``LogSpectrogram``.
+
+    Args:
+        indices (list): Electrode indices to keep, in order. Either one list
+            used for every kept hand, or one list per kept hand (in the order
+            of ``hands``, all the same length). ``None`` keeps all channels.
+            (default: None)
+        hands (list): Hands to keep, a subset of ``("left", "right")`` in
+            any order. (default: both)
+        num_channels (int): Electrode channels per band in the input.
+            (default: 16)
+    """
+
+    # Any: OmegaConf (train.py merges the built transforms into a config)
+    # can't type a union of containers.
+    indices: Any = None
+    hands: Sequence[str] = HANDS
+    num_channels: int = 16
+
+    def __post_init__(self) -> None:
+        self.hands = list(self.hands)
+        if not self.hands or len(set(self.hands)) != len(self.hands):
+            raise ValueError(f"hands must be non-empty and unique, got {self.hands}")
+        unknown = set(self.hands) - set(HANDS)
+        if unknown:
+            raise ValueError(f"Unknown hands {sorted(unknown)}, expected {HANDS}")
+        self.band_indices = [HANDS.index(hand) for hand in self.hands]
+
+        per_hand = channel_indices_per_hand(self.indices, len(self.hands))
+        for idx in per_hand:
+            if idx is None:
+                continue
+            if len(set(idx)) != len(idx):
+                raise ValueError(f"Duplicate channel indices: {idx}")
+            if not all(0 <= i < self.num_channels for i in idx):
+                raise ValueError(
+                    f"Channel indices must be in [0, {self.num_channels}), got {idx}"
+                )
+        self.per_hand = per_hand
+
+    def __call__(self, tensor: torch.Tensor) -> torch.Tensor:
+        assert tensor.shape[1:] == (len(HANDS), self.num_channels), tensor.shape
+        bands = []
+        for band, idx in zip(self.band_indices, self.per_hand):
+            x = tensor[:, band]  # (T, C)
+            bands.append(x if idx is None else x[:, list(idx)])
+        return torch.stack(bands, dim=1)  # (T, len(hands), #channels)
+
+
+def channel_indices_per_hand(
+    indices: Sequence[int] | Sequence[Sequence[int]] | None, num_hands: int
+) -> list[list[int] | None]:
+    """``ChannelSelect``'s ``indices`` as one list (or ``None``) per hand.
+    Per-hand lists must all have the same length, so the bands still stack."""
+    if indices is None:
+        return [None] * num_hands
+    items: list[Any] = list(indices)
+    if not items:
+        raise ValueError("indices must not be empty (use None to keep all)")
+    if all(isinstance(i, int) for i in items):
+        return [[int(i) for i in items] for _ in range(num_hands)]
+    per_hand: list[list[int] | None] = [[int(i) for i in idx] for idx in items]
+    if len(per_hand) != num_hands:
+        raise ValueError(
+            f"Got {len(per_hand)} per-hand index lists for {num_hands} hands"
+        )
+    if len({len(idx or []) for idx in per_hand}) != 1:
+        raise ValueError(f"Per-hand index lists differ in length: {per_hand}")
+    return per_hand
