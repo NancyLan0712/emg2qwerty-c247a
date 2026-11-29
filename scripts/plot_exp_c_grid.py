@@ -13,13 +13,14 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 CHANNELS = [16, 8, 4]
-RATES = [2000, 1000, 500, 250]
+RATES = [2000, 1000, 500, 250, 125]
 # (channels per band, sampling rate) -> exp_id
 GRID = {
     (16, 2000): "C-2000",
     (16, 1000): "C-1000",
     (16, 500): "C-500",
     (16, 250): "C-250",
+    (16, 125): "C-125",
     (8, 2000): "B-tds-ch8",
     (8, 500): "C-ch8-500",
     (8, 250): "C-ch8-250",
@@ -47,7 +48,7 @@ def main() -> None:
         }
 
     colors = {16: "#4C72B0", 8: "#DD8452", 4: "#55A868"}
-    markers = {2000: "o", 1000: "D", 500: "s", 250: "^"}
+    markers = {2000: "o", 1000: "D", 500: "s", 250: "^", 125: "v"}
     fig, ax = plt.subplots(figsize=(6, 4))
     for ch in CHANNELS:
         pts = [
