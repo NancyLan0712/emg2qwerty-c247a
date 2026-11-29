@@ -6,7 +6,7 @@
 
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Any, ClassVar
+from typing import Any
 
 import numpy as np
 import pytorch_lightning as pl
@@ -139,8 +139,9 @@ class WindowedEMGDataModule(pl.LightningDataModule):
 
 
 class TDSConvCTCModule(pl.LightningModule):
-    NUM_BANDS: ClassVar[int] = 2
-    ELECTRODE_CHANNELS: ClassVar[int] = 16
+    """``num_bands`` and ``electrode_channels`` describe the input
+    (T, N, num_bands, electrode_channels, freq): 2 and 16 by default, fewer
+    when Exp B selects hands or channels (``ChannelSelect``, #17)."""
 
     def __init__(
         self,
@@ -151,22 +152,26 @@ class TDSConvCTCModule(pl.LightningModule):
         optimizer: DictConfig,
         lr_scheduler: DictConfig,
         decoder: DictConfig,
+        num_bands: int = 2,
+        electrode_channels: int = 16,
     ) -> None:
         super().__init__()
         self.save_hyperparameters()
+        self.num_bands = num_bands
+        self.electrode_channels = electrode_channels
 
-        num_features = self.NUM_BANDS * mlp_features[-1]
+        num_features = self.num_bands * mlp_features[-1]
 
         # Model
-        # inputs: (T, N, bands=2, electrode_channels=16, freq)
+        # inputs: (T, N, num_bands, electrode_channels, freq)
         self.model = nn.Sequential(
             # (T, N, bands=2, C=16, freq)
-            SpectrogramNorm(channels=self.NUM_BANDS * self.ELECTRODE_CHANNELS),
+            SpectrogramNorm(channels=self.num_bands * self.electrode_channels),
             # (T, N, bands=2, mlp_features[-1])
             MultiBandRotationInvariantMLP(
                 in_features=in_features,
                 mlp_features=mlp_features,
-                num_bands=self.NUM_BANDS,
+                num_bands=self.num_bands,
             ),
             # (T, N, num_features)
             nn.Flatten(start_dim=2),
@@ -305,21 +310,25 @@ class RNNCTCModule(TDSConvCTCModule):
         optimizer: DictConfig,
         lr_scheduler: DictConfig,
         decoder: DictConfig,
+        num_bands: int = 2,
+        electrode_channels: int = 16,
     ) -> None:
         # Skip TDSConvCTCModule.__init__ (it builds the TDS model). Calling
         # super() also lets save_hyperparameters() find this __init__'s args.
         super(TDSConvCTCModule, self).__init__()
         self.save_hyperparameters()
+        self.num_bands = num_bands
+        self.electrode_channels = electrode_channels
 
-        num_features = self.NUM_BANDS * mlp_features[-1]
+        num_features = self.num_bands * mlp_features[-1]
 
-        # inputs: (T, N, bands=2, electrode_channels=16, freq)
+        # inputs: (T, N, num_bands, electrode_channels, freq)
         self.front_end = nn.Sequential(
-            SpectrogramNorm(channels=self.NUM_BANDS * self.ELECTRODE_CHANNELS),
+            SpectrogramNorm(channels=self.num_bands * self.electrode_channels),
             MultiBandRotationInvariantMLP(
                 in_features=in_features,
                 mlp_features=mlp_features,
-                num_bands=self.NUM_BANDS,
+                num_bands=self.num_bands,
             ),
             nn.Flatten(start_dim=2),  # (T, N, num_features)
         )
@@ -361,20 +370,24 @@ class AttentionCTCModule(RNNCTCModule):
         optimizer: DictConfig,
         lr_scheduler: DictConfig,
         decoder: DictConfig,
+        num_bands: int = 2,
+        electrode_channels: int = 16,
     ) -> None:
         # Skip RNNCTCModule/TDSConvCTCModule.__init__, as RNNCTCModule does.
         super(TDSConvCTCModule, self).__init__()
         self.save_hyperparameters()
+        self.num_bands = num_bands
+        self.electrode_channels = electrode_channels
 
-        num_features = self.NUM_BANDS * mlp_features[-1]
+        num_features = self.num_bands * mlp_features[-1]
 
-        # inputs: (T, N, bands=2, electrode_channels=16, freq)
+        # inputs: (T, N, num_bands, electrode_channels, freq)
         self.front_end = nn.Sequential(
-            SpectrogramNorm(channels=self.NUM_BANDS * self.ELECTRODE_CHANNELS),
+            SpectrogramNorm(channels=self.num_bands * self.electrode_channels),
             MultiBandRotationInvariantMLP(
                 in_features=in_features,
                 mlp_features=mlp_features,
-                num_bands=self.NUM_BANDS,
+                num_bands=self.num_bands,
             ),
             nn.Flatten(start_dim=2),  # (T, N, num_features)
         )
@@ -418,6 +431,8 @@ class TDSRNNCTCModule(RNNCTCModule):
         optimizer: DictConfig,
         lr_scheduler: DictConfig,
         decoder: DictConfig,
+        num_bands: int = 2,
+        electrode_channels: int = 16,
     ) -> None:
         # Builds front_end, encoder (RNNEncoder over num_features), head and
         # the CTC parts. save_hyperparameters() in the parent also records
@@ -433,8 +448,10 @@ class TDSRNNCTCModule(RNNCTCModule):
             optimizer=optimizer,
             lr_scheduler=lr_scheduler,
             decoder=decoder,
+            num_bands=num_bands,
+            electrode_channels=electrode_channels,
         )
-        num_features = self.NUM_BANDS * mlp_features[-1]
+        num_features = self.num_bands * mlp_features[-1]
         # TDS keeps the feature size, so the parent's RNNEncoder input fits.
         self.tds = TDSConvEncoder(
             num_features=num_features,
