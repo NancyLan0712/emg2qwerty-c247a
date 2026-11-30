@@ -77,11 +77,14 @@ def main() -> None:
     ax.axvline(900, color="grey", linestyle="--", linewidth=1)
     ax.text(
         900,
-        ax.get_ylim()[1] - 1,
-        " 2 × 450 Hz\n (EMG band edge)",
-        va="top",
+        0.63,
+        "2 × 450 Hz (EMG band edge)",
+        rotation=90,
+        ha="right",
+        va="center",
         fontsize=8,
         color="grey",
+        transform=ax.get_xaxis_transform(),
     )
     ax.set_xscale("log")
     ax.set_xticks(RATES)
@@ -98,7 +101,7 @@ def main() -> None:
     ax.set_title(
         "Exp C: CER vs. sampling rate (seed 1501, 40 epochs)", fontsize=10, pad=8
     )
-    ax.legend(fontsize=8)
+    ax.legend(fontsize=8, loc="upper center")
     fig.tight_layout()
     out = REPO / "results" / "figs" / "exp_c_cer_vs_fs.png"
     fig.savefig(out, dpi=200)
