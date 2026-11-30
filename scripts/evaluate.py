@@ -6,7 +6,9 @@ confusion matrix, and a row in results/runs.csv.
 Reads the run's own config (``<run>/hydra_configs/``), so it works for any model
 trained with ``emg2qwerty.train``. The val split uses the same windows as
 validation during training, so the CER should match the logged ``val/CER``.
-The test split is only for the one final evaluation (#14) and needs
+The train split (for the train/val gap of Exp D) uses the val windows and the
+val transforms, so no augmentation; its CER goes in the predictions file, not
+runs.csv. The test split is only for the one final evaluation (#14) and needs
 ``--final-test``.
 """
 
@@ -42,7 +44,7 @@ DISPLAY = {" ": "SPACE", "⌫": "BKSP", "⏎": "ENTER", "⇧": "SHIFT"}
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("--ckpt", required=True, type=Path, help="checkpoint to evaluate")
-    p.add_argument("--split", choices=["val", "test"], default="val")
+    p.add_argument("--split", choices=["train", "val", "test"], default="val")
     p.add_argument("--exp-id", help="row in runs.csv (default: the run's exp_id)")
     p.add_argument(
         "--decoder",
@@ -128,8 +130,12 @@ def predict(
 ) -> dict[str, list[dict[str, str]]]:
     """Per-session lists of {prediction, target} texts, windowed exactly like
     the datamodule does for this split."""
-    transform = transforms.Compose([instantiate(t) for t in cfg.transforms[split]])
-    if split == "val":
+    # train: measured without augmentation, i.e. with the val transforms
+    transform_split = "val" if split == "train" else split
+    transform = transforms.Compose(
+        [instantiate(t) for t in cfg.transforms[transform_split]]
+    )
+    if split in ("train", "val"):
         window_length = cfg.datamodule.window_length
         padding = tuple(cfg.datamodule.padding)
     else:  # test: whole sessions, one at a time (as in WindowedEMGDataModule)
@@ -274,6 +280,7 @@ def main() -> None:
                 "split": args.split,
                 "ckpt": str(ckpt),
                 "decoder": decoder_name,
+                "cer": round(summary.cer, 2),
                 "sessions": preds,
             },
             ensure_ascii=False,
@@ -314,6 +321,9 @@ def main() -> None:
     print(f"\nPredictions: {preds_file.relative_to(REPO)}")
     print(f"Confusion matrix: {fig_file.relative_to(REPO)}")
 
+    if args.split == "train":
+        print("runs.csv not updated: it only has val and test CER columns.")
+        return
     if args.no_log or args.decoder is not None:
         if args.decoder is not None and not args.no_log:
             print(
