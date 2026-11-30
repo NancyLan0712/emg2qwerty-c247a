@@ -375,6 +375,28 @@ class Resample:
         return x.movedim(-1, 0).contiguous()  # (T / factor, ...)
 
 
+@dataclass
+class TimeAverageFreqBand:
+    """Replaces log-spectrogram bins ``lo:hi`` with their mean over time within
+    the window (per band and channel). Each bin keeps its average power, so the
+    input stays in distribution, but loses its temporal modulation. Used for
+    the frequency-band ablation of Exp C (#10); apply after ``LogSpectrogram``.
+
+    Args:
+        lo (int): First frequency bin to replace.
+        hi (int): One past the last frequency bin to replace.
+    """
+
+    lo: int
+    hi: int
+
+    def __call__(self, tensor: torch.Tensor) -> torch.Tensor:
+        out = tensor.clone()  # (T, ..., freq)
+        band = slice(self.lo, self.hi)
+        out[..., band] = tensor[..., band].mean(dim=0, keepdim=True)
+        return out
+
+
 HANDS = ("left", "right")  # band order of ToTensor(fields=[emg_left, emg_right])
 
 
