@@ -101,9 +101,23 @@ def seeds_of(runs: dict[str, dict[str, str]], base: str) -> list[dict[str, str]]
     return [r for r in rows if r["best_val_cer"]]
 
 
-def cer_stats(runs, base: str) -> tuple[float, float, int] | None:
-    """Mean, sample std (0 for a single run) and number of seeds."""
-    cers = [float(r["best_val_cer"]) for r in seeds_of(runs, base)]
+# Test CER columns of runs.csv (#14, #34). Older files have one ``test_cer``
+# column, which holds greedy decoding.
+TEST_GREEDY = ("test_cer_greedy", "test_cer")
+TEST_BEAM = ("test_cer_beam",)
+
+
+def cer_value(row: dict[str, str], columns: tuple[str, ...]) -> str:
+    """The first non-empty value among ``columns`` (``""`` if none)."""
+    return next((row[c] for c in columns if row.get(c)), "")
+
+
+def cer_stats(
+    runs, base: str, columns: tuple[str, ...] = ("best_val_cer",)
+) -> tuple[float, float, int] | None:
+    """Mean, sample std (0 for a single run) and number of seeds, over the
+    seeds that have a value in ``columns`` (val CER by default)."""
+    cers = [float(v) for r in seeds_of(runs, base) if (v := cer_value(r, columns))]
     if not cers:
         return None
     std = statistics.stdev(cers) if len(cers) > 1 else 0.0
@@ -115,6 +129,16 @@ def fmt(stats: tuple[float, float, int] | None) -> str:
         return "–"
     mean, std, n = stats
     return f"{mean:.2f} ± {std:.2f} (n={n})" if n > 1 else f"{mean:.2f} (n=1)"
+
+
+def fmt_short(stats: tuple[float, float, int] | None, n_val: int, missing: str) -> str:
+    """Table 1's compact form: mean ± std, or the value for one seed. The seed
+    count is in the caption, so it shows only when it differs from val's."""
+    if stats is None:
+        return missing
+    mean, std, n = stats
+    text = f"{mean:.2f} ± {std:.2f}" if n > 1 else f"{mean:.2f}"
+    return text if n == n_val else f"{text} (n={n})"
 
 
 def save(fig: plt.Figure, name: str) -> None:
@@ -134,6 +158,7 @@ LATEX_ESCAPES = [
     ("_", r"\_"),
     ("±", r"$\pm$"),
     ("Δ", r"$\Delta$"),
+    ("†", r"$^\dagger$"),
 ]
 
 
@@ -250,6 +275,8 @@ def fastest_on(seeds: list[dict[str, str]], gpu: str) -> dict[str, str]:
 
 def table1() -> None:
     runs = load_runs()
+    ref_gpu = runs["A0"]["hardware"] if "A0" in runs else ""
+    other_gpus: set[str] = set()
     rows = []
     for base, (label, _) in ARCHITECTURES.items():
         seeds = seeds_of(runs, base)
@@ -257,24 +284,41 @@ def table1() -> None:
             continue
         sdi = sdi_shares([r["exp_id"] for r in seeds])
         first = runs.get(base, seeds[0])
-        timing = fastest_on(seeds, runs["A0"]["hardware"] if "A0" in runs else "")
+        timing = fastest_on(seeds, ref_gpu)
+        mark = ""
+        if timing["hardware"] != ref_gpu:
+            mark = "†"
+            other_gpus.add(short_gpu(timing["hardware"]))
+        val = cer_stats(runs, base)
+        n_val = val[2] if val else 0
         rows.append(
             {
                 "Model": label,
                 "Params (M)": f"{int(first['n_params']) / 1e6:.2f}",
-                "s/epoch (GPU)": f"{float(timing['sec_per_epoch']):.0f} "
-                f"({short_gpu(timing['hardware'])})",
-                "Val CER (%)": fmt(cer_stats(runs, base)),
-                "Test CER (%)": "TBD",
+                "s/epoch": f"{float(timing['sec_per_epoch']):.0f}{mark}",
+                "Val CER (%)": fmt_short(val, n_val, "–"),
+                "Test greedy (%)": fmt_short(
+                    cer_stats(runs, base, TEST_GREEDY), n_val, "TBD"
+                ),
+                "Test beam (%)": fmt_short(
+                    cer_stats(runs, base, TEST_BEAM), n_val, "TBD"
+                ),
                 "S/D/I (%)": ("/".join(f"{x:.0f}" for x in sdi) if sdi else "–"),
             }
+        )
+    timing_note = f"s/epoch on an {short_gpu(ref_gpu)}" if ref_gpu else "s/epoch"
+    if other_gpus:
+        timing_note += (
+            f"; $^\\dagger$ on a {', '.join(sorted(other_gpus))}, not comparable"
         )
     save_table(
         pd.DataFrame(rows),
         "table1_architectures",
-        "Architecture comparison (40 epochs, greedy CTC decoding). Val CER is "
-        "mean $\\pm$ std over seeds; s/epoch only compares on the same GPU. "
-        "S/D/I: substitutions / deletions / insertions as \\% of all errors.",
+        "Architecture comparison (40 epochs). CER is mean $\\pm$ std over three "
+        "seeds where a std is shown, otherwise one seed; test CER with greedy and "
+        "with language-model beam-search decoding. "
+        f"{timing_note}. "
+        "S/D/I: substitutions / deletions / insertions as \\% of all val errors.",
     )
 
 
