@@ -23,7 +23,7 @@ SERIES = {
     ),
     "Conformer": (
         {
-            2000: "A5-conformer",
+            2000: "C-conf-2000",
             1000: "C-conf-1000",
             500: "C-conf-500",
             250: "C-conf-250",
