@@ -1,0 +1,4 @@
+exp_id,windowed_val_cer,whole_session_val_cer,delta,note
+C-2000,22.62,21.33,-1.29,
+A3-tds-lstm,18.79,18.06,-0.73,
+C-conf-2000,15.40,14.77,-0.63,
