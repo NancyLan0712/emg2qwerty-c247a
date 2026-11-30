@@ -1,7 +1,10 @@
-\begin{table}
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
 \caption{Augmentation ablation (Conformer, 40 epochs). Train CER is measured on the train split without augmentation; gap = val $-$ train.}
 \label{tab:table2_augmentation}
-\begin{tabular}{llllll}
+\begin{tabular}{lp{4.6cm}llll}
 \toprule
 Run & Augmentation & Train CER (\%) & Val CER (\%) & Gap & $\Delta$ vs D1 \\
 \midrule

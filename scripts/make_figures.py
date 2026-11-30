@@ -146,16 +146,32 @@ def latex_text(value: object) -> object:
     return value
 
 
-def save_table(df: pd.DataFrame, name: str, caption: str) -> None:
+# Inserted after \begin{table}: centered, one size smaller and with narrower
+# column gaps, so a six-column table fits the NeurIPS text width (5.5 in).
+TABLE_LAYOUT = "\\centering\n\\small\n\\setlength{\\tabcolsep}{4pt}\n"
+
+
+def save_table(
+    df: pd.DataFrame, name: str, caption: str, column_format: str | None = None
+) -> None:
     """Write ``df`` as CSV and as a LaTeX table. Headers and cells are escaped
-    here; ``caption`` is LaTeX already and is written as given."""
+    here; ``caption`` is LaTeX already and is written as given.
+    ``column_format`` (e.g. ``"lp{4cm}l"``) lets a long text column wrap."""
     TABLES.mkdir(parents=True, exist_ok=True)
     df.to_csv(TABLES / f"{name}.csv", index=False, encoding="utf-8")
     # Series.map per column: DataFrame.map needs pandas >= 2.1, and
     # environment.yml (CI) pins 2.0.3.
     tex = df.rename(columns=latex_text).apply(lambda col: col.map(latex_text))
     latex = tex.to_latex(
-        index=False, escape=False, caption=caption, label=f"tab:{name}"
+        index=False,
+        escape=False,
+        caption=caption,
+        label=f"tab:{name}",
+        position="t",
+        column_format=column_format,
+    )
+    latex = latex.replace(
+        "\\begin{table}[t]\n", "\\begin{table}[t]\n" + TABLE_LAYOUT, 1
     )
     (TABLES / f"{name}.tex").write_text(latex, encoding="utf-8")
     print(f"  results/tables/{name}.tex (+ .csv)")
@@ -250,16 +266,15 @@ def table1() -> None:
                 f"({short_gpu(timing['hardware'])})",
                 "Val CER (%)": fmt(cer_stats(runs, base)),
                 "Test CER (%)": "TBD",
-                "S / D / I (% of errors)": (
-                    "/".join(f"{x:.0f}" for x in sdi) if sdi else "–"
-                ),
+                "S/D/I (%)": ("/".join(f"{x:.0f}" for x in sdi) if sdi else "–"),
             }
         )
     save_table(
         pd.DataFrame(rows),
         "table1_architectures",
         "Architecture comparison (40 epochs, greedy CTC decoding). Val CER is "
-        "mean $\\pm$ std over seeds; s/epoch only compares on the same GPU.",
+        "mean $\\pm$ std over seeds; s/epoch only compares on the same GPU. "
+        "S/D/I: substitutions / deletions / insertions as \\% of all errors.",
     )
 
 
@@ -522,7 +537,8 @@ def table2() -> None:
             " *: no train-split evaluation yet, so train CER is the one logged "
             "during training (on augmented batches) at the best val epoch."
         )
-    save_table(pd.DataFrame(rows), "table2_augmentation", caption)
+    # The augmentation descriptions wrap; every other column stays one line.
+    save_table(pd.DataFrame(rows), "table2_augmentation", caption, "lp{4.6cm}llll")
 
 
 OUTPUTS: dict[str, Callable[[], None]] = {
