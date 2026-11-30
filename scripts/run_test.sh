@@ -14,9 +14,10 @@
 #   TEST_MODE=windows scripts/run_test.sh --final-test [exp_id ...]
 #
 # TEST_MODE (whole or windows) is the decision from the whole-session check
-# (#33). DECODERS limits the decoders (default: ctc_greedy ctc_beam). Checkpoints
-# that already have both test columns are skipped, so a run
-# that stopped part way can be started again. The log goes to logs/.
+# (#33). DECODERS limits the decoders (default: ctc_greedy ctc_beam). A decoder
+# whose test column is already filled is skipped, so a run that stopped part
+# way can be started again without evaluating anything on test twice. The log
+# goes to logs/.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 PYTHON=${PYTHON:-python}
@@ -64,11 +65,13 @@ for id in $EXP_IDS; do
   if [ -z "$ckpt" ] || [ ! -f "$dir/hydra_configs/config.yaml" ]; then
     echo "!!! $id: no checkpoint or hydra_configs in $dir"; FAILED="$FAILED $id"; continue
   fi
-  if [ "$SPLIT" = test ] && [ -n "$(field "$id" test_cer_greedy)" ] \
-      && [ -n "$(field "$id" test_cer_beam)" ]; then
-    echo "--- $id: already has both test CERs, skipped"; continue
-  fi
   for dec in $DECODERS; do
+    # Each decoder's test CER is set once: skip it if its column is filled,
+    # even if the other decoder still has to run (evaluate.py refuses too)
+    col=test_cer_greedy; [ "$dec" = ctc_beam ] && col=test_cer_beam
+    if [ "$SPLIT" = test ] && [ -n "$(field "$id" "$col")" ]; then
+      echo "--- $id $dec: $col already set, skipped"; continue
+    fi
     echo "=== $(date '+%T') $id $SPLIT $dec"
     start=$(date +%s)
     if [ "$SPLIT" = test ]; then

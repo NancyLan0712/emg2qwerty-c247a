@@ -25,7 +25,24 @@ from emg2qwerty.runs_log import read_runs  # noqa: E402
 FINAL = REPO / "checkpoints" / "final"
 
 
-def freeze(exp_id: str, row: dict[str, str], src_root: Path) -> None:
+def frozen_ids() -> list[str]:
+    return (
+        sorted(d.name for d in FINAL.glob("*") if d.is_dir()) if FINAL.exists() else []
+    )
+
+
+def freeze(exp_id: str, rows: dict[str, dict[str, str]], src_root: Path) -> None:
+    row = rows[exp_id]
+    # One checkpoint, one test evaluation: e.g. D1 reuses A5-conformer's run
+    same = [
+        other
+        for other in frozen_ids()
+        if other != exp_id
+        and other in rows
+        and rows[other]["ckpt_path"] == row["ckpt_path"]
+    ]
+    if same:
+        sys.exit(f"{exp_id}: same checkpoint as frozen {same[0]}; freeze it once")
     ckpt = Path(row["ckpt_path"])
     if not ckpt.is_absolute():
         ckpt = src_root / ckpt
@@ -44,7 +61,7 @@ def freeze(exp_id: str, row: dict[str, str], src_root: Path) -> None:
 
 
 def check(rows: dict[str, dict[str, str]]) -> None:
-    folders = sorted(d for d in FINAL.glob("*") if d.is_dir()) if FINAL.exists() else []
+    folders = [FINAL / name for name in frozen_ids()]
     for d in folders:
         ckpts = list(d.glob("*.ckpt"))
         has_cfg = (d / "hydra_configs" / "config.yaml").exists()
@@ -79,7 +96,7 @@ def main() -> None:
     for exp_id in args.exp_ids:
         if exp_id not in rows:
             sys.exit(f"{exp_id}: not in results/runs.csv")
-        freeze(exp_id, rows[exp_id], args.src_root.resolve())
+        freeze(exp_id, rows, args.src_root.resolve())
     if args.check or not args.exp_ids:
         check(rows)
 

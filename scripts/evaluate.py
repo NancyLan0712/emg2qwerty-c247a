@@ -88,6 +88,8 @@ def find_run_dir(ckpt: Path) -> Path:
 
 def load_run_config(run_dir: Path) -> tuple[DictConfig, list[str]]:
     cfg_dir = run_dir / "hydra_configs"
+    if not (cfg_dir / "config.yaml").exists():  # callers may skip find_run_dir
+        sys.exit(f"No {cfg_dir / 'config.yaml'}: use find_run_dir(ckpt) for the run")
     cfg = OmegaConf.load(cfg_dir / "config.yaml")
     overrides_file = cfg_dir / "overrides.yaml"
     overrides = list(OmegaConf.load(overrides_file)) if overrides_file.exists() else []
@@ -259,6 +261,14 @@ TEST_COLUMNS = {
 }
 
 
+def test_cer_already_set(exp_id: str, decoder_name: str) -> str | None:
+    """The test CER already in runs.csv for this run and decoder, if any: the
+    test set is evaluated once per checkpoint and decoder (#14)."""
+    column = TEST_COLUMNS[decoder_name]
+    row = next((r for r in read_runs() if r["exp_id"] == exp_id), None)
+    return (row or {}).get(column) or None
+
+
 def log_test_cer(exp_id: str, decoder_name: str, cer: float, no_log: bool) -> None:
     """Fill only the test column for this decoder, so the row's training
     details (owner, hardware, date, ...) stay as the run's owner logged them."""
@@ -292,13 +302,18 @@ def main() -> None:
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     dec_cfg = decoder_config(cfg, args.decoder)
+    decoder_name = dec_cfg._target_.rsplit(".", 1)[-1]
+    if args.split == "test" and (done := test_cer_already_set(exp_id, decoder_name)):
+        sys.exit(
+            f"{exp_id} already has {TEST_COLUMNS[decoder_name]}={done} in runs.csv; "
+            "the test set is evaluated once (#14)."
+        )
     module_cls = get_class(cfg.module._target_)
     module = module_cls.load_from_checkpoint(
         str(ckpt), map_location=device, decoder=dec_cfg
     )
     module.to(device).eval()
     n_params = sum(p.numel() for p in module.parameters())
-    decoder_name = dec_cfg._target_.rsplit(".", 1)[-1]
 
     preds = predict(
         module,
