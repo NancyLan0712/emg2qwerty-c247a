@@ -1,0 +1,858 @@
+{
+ "exp_id": "B-best-ch2-s1503",
+ "split": "val",
+ "ckpt": "/home/lanxy/emg2qwerty-c247a/logs/2026-11-25/12-01-07_B-best-ch2-s1503/checkpoints/epoch=34-step=4200.ckpt",
+ "decoder": "CTCGreedyDecoder",
+ "sessions": {
+  "2021-06-04-1622862148-keystrokes-dca-study@1-0efbe614-9ae6-4131-9192-4398359b4f5f": [
+   {
+    "prediction": "",
+    "target": ""
+   },
+   {
+    "prediction": "the quick browh fow jumprs ",
+    "target": "the quick brown fox jumps "
+   },
+   {
+    "prediction": "oover a lxy pt⏎sspoaitia",
+    "target": "over a lazy dog⏎spiritual"
+   },
+   {
+    "prediction": "l vealilm compitses s",
+    "target": " valium committees c"
+   },
+   {
+    "prediction": "ontedet⏎ato  mls c",
+    "target": "ontest⏎cattle nails c"
+   },
+   {
+    "prediction": "⌫snonlen'ts hostels⏎sisee ta",
+    "target": "⌫shouldn't hostels⏎size t"
+   },
+   {
+    "prediction": "xlly ecalr tiilns⏎com",
+    "target": "axi scale displays⏎comp"
+   },
+   {
+    "prediction": "oaeed wpps oities han⏎pn",
+    "target": "osed winners duties bean⏎pu"
+   },
+   {
+    "prediction": "nposed bitte cfmclr r⌫",
+    "target": "blished nutten comfort t⌫"
+   },
+   {
+    "prediction": "bouthern⏎insi",
+    "target": "nouthern⏎indi"
+   },
+   {
+    "prediction": "ranrplmoks seati",
+    "target": "anapolis secti"
+   },
+   {
+    "prediction": "ions salke cametine⏎tul",
+    "target": "ons same gamecube⏎tuls"
+   },
+   {
+    "prediction": "s mosina reesist ceme⏎",
+    "target": "a housing resist adams⏎"
+   },
+   {
+    "prediction": "mals chokces woperate arvuer⏎",
+    "target": "maps choices operate argued⏎"
+   },
+   {
+    "prediction": "ani⌫⌫la counditi",
+    "target": "vaniul⌫⌫lla conditio"
+   },
+   {
+    "prediction": "o pkssgaiondirectery⏎",
+    "target": "n possession directory⏎"
+   },
+   {
+    "prediction": "boteicken fisvor osyan",
+    "target": "breakdown flavor psycho"
+   },
+   {
+    "prediction": "pie bb⌫⌫⌫⌫⌫",
+    "target": "logial b⌫⌫⌫⌫⌫⌫"
+   },
+   {
+    "prediction": "rical pnr",
+    "target": "gical bond⏎"
+   },
+   {
+    "prediction": "bciey steait latutids icoa",
+    "target": "honey affair latitude prepa"
+   },
+   {
+    "prediction": "aer⏎sacing spds sge",
+    "target": "red⏎savings appeals ag"
+   },
+   {
+    "prediction": "ends bepserrs⏎ater",
+    "target": "ents browsers⏎waters"
+   },
+   {
+    "prediction": "s rdiot intanded conc",
+    "target": " account intended conc"
+   },
+   {
+    "prediction": "usioua⏎⌫psugen oe",
+    "target": "lusions⏎a⌫oxygen life"
+   },
+   {
+    "prediction": "tiine aidvate retu",
+    "target": "time airfare retur"
+   },
+   {
+    "prediction": "end⏎aituts dicred oip",
+    "target": "ned⏎weights directed ope"
+   },
+   {
+    "prediction": " niing tiong⏎supes ldor",
+    "target": "ning stupid⏎families roc"
+   },
+   {
+    "prediction": "iet pyy merse⏎er son",
+    "target": "ket by letter⏎liver don"
+   },
+   {
+    "prediction": "ations cuip trsi⏎moc",
+    "target": "ations scoop treo⏎loc"
+   },
+   {
+    "prediction": "rkede madesines b⌫⌫⌫",
+    "target": "ked magazibes b⌫⌫⌫⌫⌫n"
+   },
+   {
+    "prediction": "ts borrers porstins⏎laten",
+    "target": "es borders portions⏎laden "
+   },
+   {
+    "prediction": "fhats inrormational hire⏎",
+    "target": "cheats informational nice⏎"
+   },
+   {
+    "prediction": "⌫manial erh⌫⌫hels ",
+    "target": "n⌫manual weh⌫⌫heels "
+   },
+   {
+    "prediction": " duyln⌫⌫ ven⏎",
+    "target": "coupojn⌫⌫n even⏎"
+   },
+   {
+    "prediction": "requiding etupoan con",
+    "target": "requiring egyptian con"
+   },
+   {
+    "prediction": "gentions clonnic⏎thing ",
+    "target": "ventions clinic⏎farming "
+   },
+   {
+    "prediction": "their cemors sorulmenist⏎",
+    "target": "their remove documentary"
+   },
+   {
+    "prediction": "fmoe⌫⌫ce moae",
+    "target": "⏎vioel⌫⌫lence loe"
+   },
+   {
+    "prediction": " ⌫⌫er marel oly⏎i⌫t",
+    "target": " ⌫⌫se marco look⏎k⌫s"
+   },
+   {
+    "prediction": "y r publi",
+    "target": "kill geek liabili"
+   },
+   {
+    "prediction": "oies haes⏎ipats ",
+    "target": "ties bases⏎whilst "
+   },
+   {
+    "prediction": "cards eagable uted⏎com",
+    "target": "cards stable purse⏎com"
+   },
+   {
+    "prediction": "misssions g⌫voies riong wap",
+    "target": "missions b⌫voices stupid swi"
+   },
+   {
+    "prediction": "pches⏎anually satn i",
+    "target": "tches⏎manually setup s"
+   },
+   {
+    "prediction": "⌫rrite⌫ier hoes⏎a",
+    "target": "⌫crice⌫ket homes⏎are"
+   },
+   {
+    "prediction": "'t conviction aspe cir",
+    "target": "n't conviction slope cor"
+   },
+   {
+    "prediction": "poratons⏎collocitit ",
+    "target": "porations⏎commoditiy "
+   },
+   {
+    "prediction": " hi⌫⌫⌫⌫⌫⌫⌫ity",
+    "target": "up⌫⌫⌫⌫⌫⌫⌫u⌫ity"
+   },
+   {
+    "prediction": "y u⌫ddtag⌫⌫⌫⌫oc",
+    "target": " updrag⌫⌫⌫⌫g"
+   },
+   {
+    "prediction": "sates praiing wracars⏎b",
+    "target": "rades speaking taxes⏎"
+   },
+   {
+    "prediction": "ol e pater gx⌫⌫veande",
+    "target": "blow later gr⌫⌫frane"
+   },
+   {
+    "prediction": "⌫ce i.⌫ide⏎",
+    "target": "⌫ce yu⌫⌫uses⏎s"
+   },
+   {
+    "prediction": "standints esonckdensa",
+    "target": "tandings confidentia"
+   },
+   {
+    "prediction": "ity cinle difi⏎s",
+    "target": "lity cube wifi⏎s"
+   },
+   {
+    "prediction": "⌫outstanding stake fits p",
+    "target": "⌫outstanding stake vote p"
+   },
+   {
+    "prediction": "id⏎anabiritt rast",
+    "target": "aid⏎an ability rest"
+   },
+   {
+    "prediction": "orattiion sublitnam⏎",
+    "target": "oration suburban⏎"
+   },
+   {
+    "prediction": "rates rout⌫⌫tation ",
+    "target": "watt repuyt⌫⌫tation "
+   },
+   {
+    "prediction": "derreribatiobo⌫nui",
+    "target": "determination u⌫bud"
+   },
+   {
+    "prediction": "tt⏎dte stable yoin",
+    "target": "get⏎draw stable jumpin"
+   },
+   {
+    "prediction": " acealring⏎rens b⌫⌫",
+    "target": "g accepting⏎cams olo⌫⌫"
+   },
+   {
+    "prediction": "otsr inted tatned⏎",
+    "target": "⌫longest inter warned⏎"
+   },
+   {
+    "prediction": "coentan  wuricisntot p",
+    "target": "downtown sufficiently id"
+   },
+   {
+    "prediction": "sn areuer⏎foud boste",
+    "target": "aho lawyer⏎flux hoste"
+   },
+   {
+    "prediction": "d ier paoy⏎repr",
+    "target": "d most alloy⏎repr"
+   },
+   {
+    "prediction": "eenticive ib⌫⌫⌫⌫⌫⌫",
+    "target": "esentitive in⌫⌫⌫⌫⌫⌫⌫⌫"
+   },
+   {
+    "prediction": "⌫⌫narattige ing",
+    "target": "⌫⌫ntative inc"
+   },
+   {
+    "prediction": "mif⌫dents nenrat wudele",
+    "target": "ic⌫dents beneath wireles"
+   },
+   {
+    "prediction": "⏎colmangie snboes or",
+    "target": "s⏎colleague tables pr"
+   },
+   {
+    "prediction": "ler esestaren⏎rea",
+    "target": "oper western⏎rear"
+   },
+   {
+    "prediction": " croprerionns h⌫",
+    "target": " accomodations m⌫"
+   },
+   {
+    "prediction": "⌫⌫⌫⌫⌫⌫⌫⌫satiys ",
+    "target": "⌫⌫⌫⌫⌫⌫⌫⌫dations "
+   },
+   {
+    "prediction": "ellltbb",
+    "target": "milleni"
+   },
+   {
+    "prediction": "iyl ulsite",
+    "target": "um sponsored"
+   },
+   {
+    "prediction": "⏎aplke prines h",
+    "target": "⏎alike prints ina"
+   },
+   {
+    "prediction": "plpriprists apca",
+    "target": "ppropriate salva"
+   },
+   {
+    "prediction": "dos⏎tates sibi",
+    "target": "dor⏎tags trini"
+   },
+   {
+    "prediction": "st asalily ⌫atye⏎e",
+    "target": "dad assembly a⌫dryer⏎e"
+   },
+   {
+    "prediction": "stat ftound delt mps⏎",
+    "target": "states ground felt looks⏎"
+   },
+   {
+    "prediction": "oot qyas playborm fo",
+    "target": "root quad playback co"
+   },
+   {
+    "prediction": "olrvev⏎ondesstass d",
+    "target": "mplete⏎indexes a"
+   },
+   {
+    "prediction": "aer inde",
+    "target": "ssessed unde"
+   },
+   {
+    "prediction": "rgreste srruk⏎a",
+    "target": "rgraduate strike⏎ga"
+   },
+   {
+    "prediction": "t makres stable ecnmpli",
+    "target": "ge makers stable econoom"
+   },
+   {
+    "prediction": "⌫⌫my⏎tohes angle foob",
+    "target": "⌫⌫my⏎rosa angle comb"
+   },
+   {
+    "prediction": "ining b⌫⌫ng bnst⏎",
+    "target": "inig b⌫⌫⌫ng bless⏎"
+   },
+   {
+    "prediction": "worte retestion stisid west",
+    "target": "words detection studied ess"
+   },
+   {
+    "prediction": "ntia.⏎amenl notin nec",
+    "target": "ential⏎when's option ne"
+   },
+   {
+    "prediction": "cesaer en eraed",
+    "target": "cessary encouraged"
+   },
+   {
+    "prediction": "⏎mmuet'ta exla",
+    "target": "⏎minnesota expan"
+   },
+   {
+    "prediction": "ring cutreer vereuing⏎",
+    "target": "ding footwear carrying⏎"
+   },
+   {
+    "prediction": "ns isthy postprokce ",
+    "target": "tones kathy listprice u"
+   },
+   {
+    "prediction": "yiverepties⏎biarts ",
+    "target": "niversities⏎boards "
+   },
+   {
+    "prediction": "tynoce britcish conale",
+    "target": "reynolds british consor"
+   },
+   {
+    "prediction": "til⏎tigh c⌫⌫⌫⌫c",
+    "target": "tium⏎righ f⌫⌫⌫⌫c"
+   },
+   {
+    "prediction": "h gomst hoine st⌫⌫⌫⌫⌫",
+    "target": "h founder homelabnd s⌫⌫⌫⌫⌫"
+   },
+   {
+    "prediction": "nd statenent⏎sicultin",
+    "target": "nd statement⏎calculation"
+   },
+   {
+    "prediction": " pukes smoug boyr⌫⌫faers⏎",
+    "target": " likes among bloog⌫⌫ggers⏎"
+   },
+   {
+    "prediction": "mpe acauuide arrster e",
+    "target": "joke acquire arrested e"
+   },
+   {
+    "prediction": "ceetions⏎wamn rmnate m",
+    "target": "veryone⏎salon roomate m"
+   },
+   {
+    "prediction": "meadlne ans⏎aentines i",
+    "target": "edline labs⏎engines sus"
+   },
+   {
+    "prediction": "sn central sand⏎intel",
+    "target": "an central sent⏎itel"
+   },
+   {
+    "prediction": "⌫⌫⌫nterlmecriai ule s",
+    "target": "⌫⌫⌫ntellectual mile s"
+   },
+   {
+    "prediction": "tuer iasn't⏎aathens doca",
+    "target": "tones hasn't⏎athens docs"
+   },
+   {
+    "prediction": " chiran buyor⏎alr",
+    "target": " michigan humor⏎aocea"
+   },
+   {
+    "prediction": "a⌫⌫⌫⌫bran trrycin i",
+    "target": "⌫⌫⌫⌫⌫ocean grey county i"
+   },
+   {
+    "prediction": "oerl⌫⌫⌫⌫nooeeria⏎",
+    "target": "per⌫⌫⌫mperial⏎"
+   },
+   {
+    "prediction": "⏎vers umotins whate pr",
+    "target": "fees symptoms whats pr"
+   },
+   {
+    "prediction": "oor⏎fkssip their checl",
+    "target": "ior⏎gossip their check"
+   },
+   {
+    "prediction": "m ocanidations⏎aonte",
+    "target": " organisations⏎contes"
+   },
+   {
+    "prediction": "te warpcade gan ieny⏎",
+    "target": "ts welfare teen kenya⏎"
+   },
+   {
+    "prediction": "⏎laylot moen sitra",
+    "target": "playlist poem cash tra"
+   },
+   {
+    "prediction": "nssessus.⌫",
+    "target": "nsexualk⌫⏎"
+   },
+   {
+    "prediction": "sianiitant⌫ v",
+    "target": "significantly v"
+   },
+   {
+    "prediction": "otrs relatinf sprke",
+    "target": "oters relating speake"
+   },
+   {
+    "prediction": "d⏎pactm⌫",
+    "target": "r⏎practi⌫"
+   },
+   {
+    "prediction": "igioners relast interval",
+    "target": "itioners release interval"
+   },
+   {
+    "prediction": " nactir⏎amasing al",
+    "target": " madrid⏎amazing al"
+   },
+   {
+    "prediction": "ves share plders suaplfi",
+    "target": "ter shareholders qualifi"
+   },
+   {
+    "prediction": "sation⏎⌫shapee ciding ",
+    "target": "cation⏎a⌫shaped finding "
+   },
+   {
+    "prediction": "cve bprigh⏎liof",
+    "target": "drove borough⏎yu"
+   },
+   {
+    "prediction": "palatis paduuer acr",
+    "target": "goslavia lawyer aver"
+   },
+   {
+    "prediction": "ate walpae⏎rived con",
+    "target": "age wallace⏎river con"
+   },
+   {
+    "prediction": "nteat tperinghonenait⏎",
+    "target": "test competing journals⏎"
+   },
+   {
+    "prediction": "⏎watr tepismogores ",
+    "target": "watt rapid motors "
+   },
+   {
+    "prediction": "craces⏎pisdi bippt",
+    "target": "crafts⏎\\possibilit"
+   },
+   {
+    "prediction": "es cinpaition splares su",
+    "target": "ies competition solaris qu"
+   },
+   {
+    "prediction": "aliying⏎pntasss tome ",
+    "target": "alifying⏎phrases tone "
+   },
+   {
+    "prediction": "umthetis pightbd⌫do",
+    "target": "synthetic lightboc⌫x"
+   },
+   {
+    "prediction": "⏎uroving pevitic s",
+    "target": "⏎surfing specific s"
+   },
+   {
+    "prediction": "ss⌫⌫⌫dees seroing⏎the",
+    "target": "wea⌫⌫⌫eas selling⏎the"
+   },
+   {
+    "prediction": " quick  own fox⌫⌫f x jups ov",
+    "target": " quick brown ox⌫⌫fox jumps ov"
+   },
+   {
+    "prediction": "er a wlaz⌫⌫⌫⌫⌫⌫c",
+    "target": "er a ala=⌫⌫⌫⌫laz"
+   },
+   {
+    "prediction": "y doe⏎conredter",
+    "target": "y dog⏎contester"
+   },
+   {
+    "prediction": "s a⌫may try to ⏎se",
+    "target": "s a⌫may try to⏎see"
+   },
+   {
+    "prediction": " is ar they⏎gntai tol. ",
+    "target": " how far they⏎can talk to, "
+   },
+   {
+    "prediction": " or to⏎ios man⌫⌫nan⌫dif",
+    "target": "or to⏎how an⌫⌫many diff"
+   },
+   {
+    "prediction": "erent pepke⏎they cane t",
+    "target": "erent people⏎they can t"
+   },
+   {
+    "prediction": "alol⌫⌫⌫ai.l id⏎a s",
+    "target": "lak⌫⌫⌫alk. if⏎\\a s"
+   },
+   {
+    "prediction": "re eer rerachcd⏎",
+    "target": "torm ever reached⏎"
+   },
+   {
+    "prediction": "the mato its thatm vhd⏎",
+    "target": "the magnitude that might⏎"
+   },
+   {
+    "prediction": "⌫othstiss hege er to⏎",
+    "target": "e⌫otherwise have led to⏎"
+   },
+   {
+    "prediction": "deicemeitl the so⌫c",
+    "target": "retirement, the so⌫torm"
+   },
+   {
+    "prediction": "m wouyd⏎be piated sith the⏎",
+    "target": " would⏎be listed with the⏎"
+   },
+   {
+    "prediction": "reteed bakst othn sc",
+    "target": "retired names with a⏎f"
+   },
+   {
+    "prediction": "oognrots inidivating the f",
+    "target": "ootnote indicating the f"
+   },
+   {
+    "prediction": "redi⌫⌫⌫⌫⌫erch⏎",
+    "target": "reek⌫⌫⌫⌫⌫greek⏎"
+   },
+   {
+    "prediction": "latter wonod tkl be⏎awa",
+    "target": "letter would still be⏎av"
+   },
+   {
+    "prediction": "tilsble er cmrure sarorit",
+    "target": "ailable for future storms."
+   },
+   {
+    "prediction": "⏎he was thanieil⌫⌫⌫up",
+    "target": "⏎he was thankfyul⌫⌫⌫ul "
+   },
+   {
+    "prediction": "ir⏎theur suplet at the⏎",
+    "target": "for⏎their support at the⏎"
+   },
+   {
+    "prediction": "tuekpbt laver ⌫⌫r anier",
+    "target": "time, but latet ⌫⌫r denied"
+   },
+   {
+    "prediction": "d⏎thalat he hear rectiv",
+    "target": "⏎that he had receiv"
+   },
+   {
+    "prediction": "eer⏎theksyel. ied to",
+    "target": "ed⏎h⌫their help. use to"
+   },
+   {
+    "prediction": "⏎ham albudigidual set",
+    "target": "⏎mark all individual st"
+   },
+   {
+    "prediction": "tements⏎a⌫at lebe",
+    "target": "atements⏎a⌫that may be"
+   },
+   {
+    "prediction": "che tted,⏎this w , auto",
+    "target": "come dated,⏎this will auto"
+   },
+   {
+    "prediction": "olmativally ad⏎the to the ",
+    "target": "matically add⏎them to the "
+   },
+   {
+    "prediction": "appr.liate⏎catevo",
+    "target": "appropriate⏎catego"
+   },
+   {
+    "prediction": "ri.. bwhate hen⏎wanti",
+    "target": "ries. i have been⏎wantin"
+   },
+   {
+    "prediction": "g to wegriss ⌫⌫yo⌫⌫⌫",
+    "target": "g to reviewr ⌫⌫ ytou⌫⌫⌫"
+   },
+   {
+    "prediction": "l⏎for a shoe  raisr⏎",
+    "target": "ou⏎for a while because⏎"
+   },
+   {
+    "prediction": "of bo ative y⌫⌫⌫⌫⌫⌫⌫⌫d",
+    "target": "of how adtive yo⌫⌫⌫⌫⌫⌫⌫⌫"
+   },
+   {
+    "prediction": "t⌫tveypats ⌫⌫",
+    "target": "cr⌫tive you⏎hae ⌫"
+   },
+   {
+    "prediction": "⌫hir hen⌫. hoset",
+    "target": "⌫ve beenb⌫. howev"
+   },
+   {
+    "prediction": "er the⏎pameating ises n ",
+    "target": "er the⏎packaging used by"
+   },
+   {
+    "prediction": "ishor⏎marits hsing wge",
+    "target": " super⏎markets using sea"
+   },
+   {
+    "prediction": "led postid⏎a⌫hagu",
+    "target": "led plastic⏎a⌫bags u"
+   },
+   {
+    "prediction": "nder some ptesur⏎wit th",
+    "target": "nder some pressure.⏎with th"
+   },
+   {
+    "prediction": " scgreo nt of⏎tao of the",
+    "target": "e agreement of⏎two of the"
+   },
+   {
+    "prediction": "he theee⏎usces th wante",
+    "target": " three⏎judges, the sente"
+   },
+   {
+    "prediction": "nde w⏎indefeaes ",
+    "target": "nce was⏎increased "
+   },
+   {
+    "prediction": " to wichted u⌫mouth.",
+    "target": "to eighteen o⌫months."
+   },
+   {
+    "prediction": "⏎c⌫ne tried to doise⏎",
+    "target": "⏎t⌫he tried to compose⏎"
+   },
+   {
+    "prediction": "in ash lke sths⏎ahd",
+    "target": "in a simple style⏎and"
+   },
+   {
+    "prediction": "beca⌫came intarsted in⏎",
+    "target": " bea⌫came interested in⏎"
+   },
+   {
+    "prediction": "mustical relition ane formis",
+    "target": "mystical religion and gothic"
+   },
+   {
+    "prediction": "⏎arto it magrasy⏎",
+    "target": "⏎art. it may greasy⏎"
+   },
+   {
+    "prediction": "whenir vers on⏎the a,i ",
+    "target": "when it gets on⏎the skin "
+   },
+   {
+    "prediction": " beraisr it⏎maies sial co t",
+    "target": "because it⏎makes soap from t"
+   },
+   {
+    "prediction": "he⏎lfatiin mithshy⏎",
+    "target": "he⏎fat in your skin.⏎"
+   },
+   {
+    "prediction": "ohe ofh⌫⌫⌫c⌫de the dicta",
+    "target": "some opf ⌫⌫f⌫⌫f the charac"
+   },
+   {
+    "prediction": "atrs ⏎a⌫⌫nd plat",
+    "target": "ters ⏎aan⌫⌫nd place"
+   },
+   {
+    "prediction": "s in nis⏎nort storiss are",
+    "target": "s in his⏎short stories are"
+   },
+   {
+    "prediction": " as⏎pn bis eortsel bov",
+    "target": " also⏎in his sprawl nov"
+   },
+   {
+    "prediction": "eis.⏎oeors. ke ",
+    "target": "els.⏎oxford, like ca"
+   },
+   {
+    "prediction": "bridtel s⏎vruliu",
+    "target": "mbridge, is⏎very popul"
+   },
+   {
+    "prediction": "t eit exturirsl⏎ana t",
+    "target": "ar with students.⏎and t"
+   },
+   {
+    "prediction": "herefore iit hs⏎harred for stu",
+    "target": "herefore it is⏎harder for stu"
+   },
+   {
+    "prediction": "uents t⏎cer in o there in o",
+    "target": "dents to⏎get into these univ"
+   },
+   {
+    "prediction": "erapitis.⏎a recile is",
+    "target": "ersities.⏎a recipe is"
+   },
+   {
+    "prediction": " a⏎mos of nstrictions t⌫⌫",
+    "target": " a⏎list of instruvtion t⌫⌫"
+   },
+   {
+    "prediction": "⌫⌫⌫⌫⌫ctions ⌫⌫nd that⏎",
+    "target": "⌫⌫⌫⌫⌫ctios ⌫⌫ns that⏎"
+   },
+   {
+    "prediction": "shiss ot to pelae⏎or haie ",
+    "target": "shows how to prepare⏎or make "
+   },
+   {
+    "prediction": "sorthing sucn⏎as a tonor is",
+    "target": "something such⏎as a food di"
+   },
+   {
+    "prediction": "sy.⏎the sho ofithe⏎ame",
+    "target": "sh.⏎the aim of the⏎game"
+   },
+   {
+    "prediction": "e is t thit⏎the sometocock ",
+    "target": " is to hit⏎the shuttlecock "
+   },
+   {
+    "prediction": "ovver the⏎hat in a ssyy⏎a",
+    "target": "over the⏎net in a way⏎"
+   },
+   {
+    "prediction": "that the pthe played⏎or rit wa",
+    "target": "that the other player⏎or pair can"
+   },
+   {
+    "prediction": " mot⏎hit othatkore⏎",
+    "target": " not⏎hit it back before⏎"
+   },
+   {
+    "prediction": "its mirs the co⌫or.⏎over th",
+    "target": "it hits the floor.⏎over th"
+   },
+   {
+    "prediction": "ousante ofyrs.⏎this petga i",
+    "target": "ousands of years,⏎this organ h"
+   },
+   {
+    "prediction": "ss becime⏎malme tomak thn",
+    "target": "as become⏎smaller to make room"
+   },
+   {
+    "prediction": "⏎for the saimath.l mtt⏎",
+    "target": "⏎for the stomach. most⏎"
+   },
+   {
+    "prediction": "averid⌫⌫herr a matuta",
+    "target": "weavers ys⌫⌫use a natural"
+   },
+   {
+    "prediction": "l⏎warh theat uc aa⏎",
+    "target": "⏎warp thread such as⏎"
+   },
+   {
+    "prediction": "linen or cort⌫⌫",
+    "target": "linen or cotyy⌫⌫"
+   },
+   {
+    "prediction": "touy xpole",
+    "target": "yon. galile"
+   },
+   {
+    "prediction": "y⏎pro⌫ved that al",
+    "target": "o⏎prob⌫ved that al"
+   },
+   {
+    "prediction": "m pocrs⏎faoo ith th",
+    "target": "l objects⏎fall with the sm"
+   },
+   {
+    "prediction": "⌫an⏎the quick broken fo,",
+    "target": "⌫ame⏎the quick brow nfo"
+   },
+   {
+    "prediction": "⌫⌫⌫⌫n cox humie pover a",
+    "target": "⌫⌫⌫⌫n fox jumps over "
+   }
+  ]
+ }
+}
