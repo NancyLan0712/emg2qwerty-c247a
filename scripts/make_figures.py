@@ -105,6 +105,15 @@ def seeds_of(runs: dict[str, dict[str, str]], base: str) -> list[dict[str, str]]
 # column, which holds greedy decoding.
 TEST_GREEDY = ("test_cer_greedy", "test_cer")
 TEST_BEAM = ("test_cer_beam",)
+# Table 1's caption: val is decoded on 4 s windows, the test (#14) on whole
+# sessions. On the val session, whole-session decoding lowered CER by
+# 0.63-1.29 points for every model family checked (#33, #54). Update this if
+# the test is run with TEST_MODE=windows.
+TEST_VS_VAL_NOTE = (
+    "Val CER is decoded on 4\\,s windows and test CER on the whole session; on "
+    "the validation session, whole-session decoding lowers CER by 0.6--1.3 "
+    "points, so the val and test columns are not directly comparable."
+)
 
 
 def cer_value(row: dict[str, str], columns: tuple[str, ...]) -> str:
@@ -317,6 +326,7 @@ def table1() -> None:
         "Architecture comparison (40 epochs). CER is mean $\\pm$ std over three "
         "seeds where a std is shown, otherwise one seed; test CER with greedy and "
         "with language-model beam-search decoding. "
+        f"{TEST_VS_VAL_NOTE} "
         f"{timing_note}. "
         "S/D/I: substitutions / deletions / insertions as \\% of all val errors.",
     )
