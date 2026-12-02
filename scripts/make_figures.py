@@ -461,15 +461,16 @@ def fig4() -> None:
 # --- Table 2 ---------------------------------------------------------------
 
 
-# Short labels for Table 2 (the runs.csv descriptions are too long for a table).
+# Short labels for Table 2 (the runs.csv descriptions are too long for a table),
+# short enough to keep every row on one line; the caption says what "default" is.
 AUGMENTATIONS = {
-    "D0": "none (no rotation, jitter or SpecAugment)",
-    "D1": "default: band rotation + temporal jitter + SpecAugment",
+    "D0": "none",
+    "D1": "default (rotation, jitter, SpecAugment)",
     "D2": "D1 without band rotation",
     "D3": "D1 without SpecAugment",
-    "D4": "D1 + channel gain 0.8-1.2",
-    "D5": "D1 + Gaussian noise, SNR 20-30 dB",
-    "D6": "D1 + time stretch 0.9-1.1x",
+    "D4": "D1 + channel gain 0.8–1.2",
+    "D5": "D1 + Gaussian noise, SNR 20–30 dB",
+    "D6": "D1 + time stretch 0.9–1.1",
     "D7": "D1 + all helpful ones",
 }
 
@@ -502,9 +503,11 @@ def table2() -> None:
         return
     d1 = cer_stats(runs, "D1")
     rows = []
+    val_stats: list[tuple[float, float, int] | None] = []
     any_augmented = False
     for base in bases:
         val = cer_stats(runs, base)
+        val_stats.append(val)
         found = [t for r in seeds_of(runs, base) if (t := train_cer(r["exp_id"]))]
         train = [cer for cer, _ in found]
         augmented = not all(clean for _, clean in found)
@@ -519,7 +522,7 @@ def table2() -> None:
                 "Train CER (%)": (
                     f"{train_mean:.2f}{mark}" if train_mean is not None else "–"
                 ),
-                "Val CER (%)": fmt(val),
+                "Val CER (%)": "",  # filled in below
                 "Gap": (
                     f"{val[0] - train_mean:.2f}{mark}"
                     if val and train_mean is not None
@@ -528,17 +531,22 @@ def table2() -> None:
                 "Δ vs D1": f"{val[0] - d1[0]:+.2f}" if val and d1 else "–",
             }
         )
+    # One seed per variant so far: say so once in the caption, not in each cell.
+    single_seed = all(s is None or s[2] == 1 for s in val_stats)
+    for r, stats in zip(rows, val_stats):
+        r["Val CER (%)"] = f"{stats[0]:.2f}" if single_seed and stats else fmt(stats)
     caption = (
-        "Augmentation ablation (Conformer, 40 epochs). Train CER is measured on "
-        "the train split without augmentation; gap = val $-$ train."
+        "Augmentation ablation (Conformer, 40 epochs"
+        + (", one seed per variant" if single_seed else "")
+        + "). Default: band rotation, temporal jitter and SpecAugment. Train CER "
+        "is measured on the train split without augmentation; gap = val $-$ train."
     )
     if any_augmented:
         caption += (
             " *: no train-split evaluation yet, so train CER is the one logged "
             "during training (on augmented batches) at the best val epoch."
         )
-    # The augmentation descriptions wrap; every other column stays one line.
-    save_table(pd.DataFrame(rows), "table2_augmentation", caption, "lp{4.6cm}llll")
+    save_table(pd.DataFrame(rows), "table2_augmentation", caption)
 
 
 OUTPUTS: dict[str, Callable[[], None]] = {
