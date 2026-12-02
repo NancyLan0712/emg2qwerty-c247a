@@ -48,6 +48,39 @@ def test_runs_without_a_cer_are_skipped():
     assert cer_stats(runs, "A0") == pytest.approx((22.62, 0.0, 1))
 
 
+def test_test_cer_stats_read_both_schemas():
+    runs = {
+        # runs.csv before #53: one test_cer column, which is greedy
+        "A0": {"exp_id": "A0", "best_val_cer": "22.0", "test_cer": "23.0"},
+        "A0-s1502": {
+            "exp_id": "A0-s1502",
+            "best_val_cer": "23.0",
+            "test_cer_greedy": "24.0",
+            "test_cer_beam": "14.0",
+        },
+        "A0-s1503": {"exp_id": "A0-s1503", "best_val_cer": "22.0"},
+    }
+    greedy = cer_stats(runs, "A0", make_figures.TEST_GREEDY)
+    assert greedy == pytest.approx((23.5, 0.7071, 2), abs=1e-4)
+    assert cer_stats(runs, "A0", make_figures.TEST_BEAM) == pytest.approx(
+        (14.0, 0.0, 1)
+    )
+    val = cer_stats(runs, "A0")
+    assert val is not None and val[2] == 3
+    # the seed count shows only where it differs from val's
+    assert make_figures.fmt_short(val, 3, "TBD") == "22.33 ± 0.58"
+    assert make_figures.fmt_short(greedy, 3, "TBD") == "23.50 ± 0.71 (n=2)"
+    assert make_figures.fmt_short(None, 3, "TBD") == "TBD"
+    assert make_figures.fmt_short((37.44, 0.0, 1), 1, "–") == "37.44"
+
+
+def test_dagger_is_latex_in_the_table_and_plain_in_the_csv(tmp_path, monkeypatch):
+    monkeypatch.setattr(make_figures, "TABLES", tmp_path)
+    make_figures.save_table(pd.DataFrame([{"s/epoch": "50†"}]), "t", "Caption.")
+    assert r"50$^\dagger$ \\" in (tmp_path / "t.tex").read_text(encoding="utf-8")
+    assert "50†" in (tmp_path / "t.csv").read_text(encoding="utf-8")
+
+
 def test_sampling_rate_runs():
     clean, naive = sampling_rate_runs(
         _runs(**{"C-500": "", "C-fs1000": "", "C-500-naive": ""})
