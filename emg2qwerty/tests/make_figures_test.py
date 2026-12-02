@@ -179,3 +179,6 @@ def test_table2_marks_train_cer_from_augmented_batches(tmp_path, monkeypatch):
     )
     tex = (tmp_path / "tables" / "table2_augmentation.tex").read_text(encoding="utf-8")
     assert "Conformer" in tex and "TDS" not in tex and "augmented batches" in tex
+    # Single-seed variants: n is said once in the caption, not in every cell
+    assert d1["Val CER (%)"] == "15.20" and "one seed per variant" in tex
+    assert "(n=1)" not in tex
