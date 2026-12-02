@@ -20,11 +20,15 @@ COLUMNS = (
     "epochs",
     "sec_per_epoch",
     "best_val_cer",
-    "test_cer",  # empty until the one final test-set evaluation (#14)
+    # Test CER, empty until the one final test-set evaluation (#14). Greedy sits
+    # where the old ``test_cer`` column was and beam goes last, so rows added
+    # on other branches before this change keep their column positions.
+    "test_cer_greedy",
     "ckpt_path",
     "hardware",  # GPU the run trained on: sec_per_epoch only compares on the same one
     "owner",
     "date",
+    "test_cer_beam",
 )
 
 
@@ -32,7 +36,11 @@ def read_runs(path: Path = RUNS_CSV) -> list[dict[str, str]]:
     if not path.exists():
         return []
     with path.open(newline="") as f:
-        return list(csv.DictReader(f))
+        rows = list(csv.DictReader(f))
+    for row in rows:  # a file from before the test_cer split
+        if "test_cer" in row:
+            row.setdefault("test_cer_greedy", row.pop("test_cer"))
+    return rows
 
 
 def log_run(exp_id: str, path: Path = RUNS_CSV, **fields: Any) -> dict[str, str]:
