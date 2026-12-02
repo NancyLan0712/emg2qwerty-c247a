@@ -108,6 +108,15 @@ def _curve(tmp_path, exp_id, train_at_best):
     ).to_csv(tmp_path / "curves" / f"{exp_id}.csv", index=False)
 
 
+def test_latex_table_fits_the_text_width(tmp_path, monkeypatch):
+    monkeypatch.setattr(make_figures, "TABLES", tmp_path)
+    df = pd.DataFrame([{"Run": "D1", "Augmentation": "a long description"}])
+    make_figures.save_table(df, "t", "Caption.", column_format="lp{4cm}")
+    tex = (tmp_path / "t.tex").read_text(encoding="utf-8")
+    assert tex.startswith("\\begin{table}[t]\n" + make_figures.TABLE_LAYOUT)
+    assert "\\begin{tabular}{lp{4cm}}" in tex
+
+
 def test_train_cer_prefers_the_unaugmented_train_split(tmp_path, monkeypatch):
     _results(tmp_path, monkeypatch, {})
     _curve(tmp_path, "D1", 11.0)
@@ -137,3 +146,6 @@ def test_table2_marks_train_cer_from_augmented_batches(tmp_path, monkeypatch):
     )
     tex = (tmp_path / "tables" / "table2_augmentation.tex").read_text(encoding="utf-8")
     assert "Conformer" in tex and "TDS" not in tex and "augmented batches" in tex
+    # Single-seed variants: n is said once in the caption, not in every cell
+    assert d1["Val CER (%)"] == "15.20" and "one seed per variant" in tex
+    assert "(n=1)" not in tex
