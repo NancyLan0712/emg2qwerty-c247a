@@ -2,7 +2,7 @@
 \centering
 \small
 \setlength{\tabcolsep}{4pt}
-\caption{Architecture comparison (40 epochs). CER is mean $\pm$ std over three seeds where a std is shown, otherwise one seed; test CER with greedy and with language-model beam-search decoding. Val CER is decoded on 4\,s windows and test CER on whole sessions, so the two are not directly comparable: on the validation session, whole-session decoding changes CER by at most 1.4 points for TDS, TDS+BiLSTM and the Conformer, but both Transformers output nothing on whole sessions (100\%, also on validation), so their test CER reflects that failure, not accuracy. s/epoch on an RTX 3070 Ti; $^\dagger$ on a Tesla T4, not comparable. S/D/I: substitutions / deletions / insertions as \% of all val errors.}
+\caption{Architecture comparison (40 epochs). CER is mean $\pm$ std over three seeds where a std is shown, otherwise one seed; test CER with greedy and with language-model beam-search decoding. Val CER is decoded on 4\,s windows and test CER on whole sessions, so the two are not directly comparable: on the validation session, whole-session decoding changes CER by at most 1.4 points for the TDS, BiLSTM, TDS+BiLSTM and Conformer models of this table that were checked, but both Transformers output nothing on whole sessions (100\%, also on validation), so their test CER reflects that failure, not accuracy. s/epoch on an RTX 3070 Ti; $^\dagger$ on a Tesla T4, not comparable. S/D/I: substitutions / deletions / insertions as \% of all val errors.}
 \label{tab:table1_architectures}
 \begin{tabular}{lllllll}
 \toprule
