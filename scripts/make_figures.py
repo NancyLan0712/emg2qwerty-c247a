@@ -463,52 +463,81 @@ def fig3(mode: str = "mean") -> None:
 
 # --- Fig 4 -----------------------------------------------------------------
 
+# Exp C series: label -> (exp_id prefix, 2000 Hz fallback run, colour)
+SAMPLING_RATE_MODELS = {
+    "TDS": ("C-", "A0", TDS_COLOR),
+    "Conformer": ("C-conf-", "A5-conformer", BEST_COLOR),
+}
 
-def sampling_rate_runs(runs) -> tuple[dict[int, str], dict[int, str]]:
-    """Exp C runs by sampling rate: ``C-<rate>`` / ``C-fs<rate>`` (anti-aliased)
-    and ``C-<rate>-naive`` (plain decimation). 2000 Hz is ``C-2000`` or A0."""
+
+def sampling_rate_runs(
+    runs, prefix: str = "C-", fallback: str = "A0"
+) -> tuple[dict[int, str], dict[int, str]]:
+    """Exp C runs of one model by sampling rate: ``<prefix><rate>`` /
+    ``<prefix>fs<rate>`` (anti-aliased) and ``<prefix><rate>-naive`` (plain
+    decimation), e.g. ``C-500`` for TDS and ``C-conf-500`` for the Conformer.
+    2000 Hz falls back to the Exp A run (A0 / A5-conformer)."""
     clean: dict[int, str] = {}
     naive: dict[int, str] = {}
+    pattern = re.escape(prefix) + r"(?:fs)?(\d+)(-naive)?"
     for exp_id in runs:
-        m = re.fullmatch(r"C-(?:fs)?(\d+)(-naive)?", exp_id)
+        m = re.fullmatch(pattern, exp_id)
         if m:
             (naive if m.group(2) else clean)[int(m.group(1))] = exp_id
-    clean.setdefault(2000, "A0")
+    clean.setdefault(2000, fallback)
     return clean, naive
 
 
 def fig4() -> None:
     runs = load_runs()
-    clean, naive = sampling_rate_runs(runs)
-    pts = sorted((f, s) for f, e in clean.items() if (s := cer_stats(runs, e)))
-    if len(pts) < 2:
-        print("  fig4: fewer than 2 Exp C sampling rates in runs.csv")
-        return
     fig, ax = plt.subplots(figsize=(3.5, 2.6))
-    ax.errorbar(
-        [f for f, _ in pts],
-        [s[0] for _, s in pts],
-        yerr=[s[1] for _, s in pts],
-        fmt="o-",
-        color=TDS_COLOR,
-        ms=4,
-        capsize=3,
-        label="TDS, anti-aliased resampling",
-    )
-    print("  TDS: " + ", ".join(f"{f} Hz {fmt(s)}" for f, s in pts))
-    for f, e in naive.items():
-        if s := cer_stats(runs, e):
-            ax.plot(f, s[0], "x", color="k", ms=7, label=f"naive decimation ({f} Hz)")
+    rates: set[int] = set()
+    for name, (prefix, fallback, color) in SAMPLING_RATE_MODELS.items():
+        clean, naive = sampling_rate_runs(runs, prefix, fallback)
+        pts = sorted((f, s) for f, e in clean.items() if (s := cer_stats(runs, e)))
+        if len(pts) < 2:
+            print(f"  fig4: fewer than 2 sampling rates for {name} in runs.csv")
+            continue
+        rates.update(f for f, _ in pts)
+        ax.errorbar(
+            [f for f, _ in pts],
+            [s[0] for _, s in pts],
+            yerr=[s[1] for _, s in pts],
+            fmt="o-",
+            color=color,
+            ms=4,
+            capsize=3,
+            label=f"{name}, anti-aliased",
+        )
+        print(f"  {name}: " + ", ".join(f"{f} Hz {fmt(s)}" for f, s in pts))
+        for f, e in naive.items():
+            if s := cer_stats(runs, e):
+                ax.plot(
+                    f,
+                    s[0],
+                    "o",
+                    mfc="none",
+                    color=color,
+                    ms=7,
+                    label=f"{name}, naive ({f} Hz)",
+                )
+    if not rates:
+        plt.close(fig)
+        return
     ax.axvline(900, ls="--", color="gray", lw=0.8, label="2 × 450 Hz")
     ax.set_xscale("log", base=2)
-    rates = [f for f, _ in pts]
-    ax.set_xticks(rates, [str(f) for f in rates])
+    ticks = sorted(rates)
+    ax.set_xticks(ticks, [str(f) for f in ticks])
     ax.minorticks_off()
     ax.set_xlabel("sampling rate (Hz)")
     ax.set_ylabel("val CER (%)")
     ax.set_ylim(0, 1.25 * ax.get_ylim()[1])
     ax.grid(alpha=0.3)
-    ax.legend(fontsize=7)
+    top = ax.secondary_xaxis("top", functions=(lambda x: x / 2, lambda x: x * 2))
+    top.set_xticks([f / 2 for f in ticks], [f"{f / 2:g}" for f in ticks])
+    top.minorticks_off()
+    top.set_xlabel("Nyquist frequency (Hz)", fontsize=8)
+    ax.legend(fontsize=6.5, loc="upper right")
     save(fig, "fig4_cer_vs_sampling_rate")
 
 
