@@ -105,14 +105,20 @@ def seeds_of(runs: dict[str, dict[str, str]], base: str) -> list[dict[str, str]]
 # column, which holds greedy decoding.
 TEST_GREEDY = ("test_cer_greedy", "test_cer")
 TEST_BEAM = ("test_cer_beam",)
-# Table 1's caption: val is decoded on 4 s windows, the test (#14) on whole
-# sessions. On the val session, whole-session decoding lowered CER by
-# 0.63-1.29 points for every model family checked (#33, #54). Update this if
-# the test is run with TEST_MODE=windows.
+# Table 1's caption: val is decoded on 4 s windows, the one test run (#14) on
+# whole sessions. On whole val sessions, CER moved by -1.29 to +1.36 points for
+# the TDS, BiLSTM, TDS+BiLSTM and Conformer runs checked (#33, #54; A0, A1-bilstm,
+# A3 and all three A5 seeds), but both Transformers output nothing (100%, all
+# deletions; results/tables/whole_session_val_attention.csv), so their test CER
+# measures that failure, not accuracy. Some Exp B/C Conformers fail too, so the
+# caption names only this table's models.
 TEST_VS_VAL_NOTE = (
-    "Val CER is decoded on 4\\,s windows and test CER on the whole session; on "
-    "the validation session, whole-session decoding lowers CER by 0.6--1.3 "
-    "points, so the val and test columns are not directly comparable."
+    "Val CER is decoded on 4\\,s windows and test CER on whole sessions, so the "
+    "two are not directly comparable: on the validation session, whole-session "
+    "decoding changes CER by at most 1.4 points for the TDS, BiLSTM, TDS+BiLSTM "
+    "and Conformer models of this table that were checked, but both Transformers "
+    "output nothing on whole sessions (100\\%, also on validation), so their test "
+    "CER reflects that failure, not accuracy."
 )
 
 
