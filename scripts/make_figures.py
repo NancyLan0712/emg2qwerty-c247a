@@ -11,6 +11,8 @@ Sources:
   ``<exp_id>-s<seed>`` (e.g. ``A5-conformer-s1502``); the row without a suffix
   is the seed-1501 run. Every number is mean ± std over the seeds found.
 - ``results/preds/<exp_id>_val.json``: S/D/I shares (Table 1).
+- ``results/preds/<exp_id>_test_ctc_<decoder>.json``: test S/D/I
+  (``test_errors.csv``), saved by the one test run (#14).
 - ``results/preds/<exp_id>_train.json``: Table 2's train CER, measured without
   augmentation (``scripts/evaluate.py --split train``, #11).
 - ``results/curves/<exp_id>.csv``: train and val CER per epoch (Fig 1, and
@@ -21,9 +23,10 @@ Sources:
 - ``results/channel_importance/<exp_id>.json`` (Fig 3).
 
 Writes PDF (for LaTeX) and PNG (for previews) to ``results/figs/`` and
-``.tex`` / ``.csv`` tables to ``results/tables/``. Test CER is never read:
-it stays "TBD" until #14. A figure or table whose runs don't exist yet is
-skipped, or drawn with the points that do.
+``.tex`` / ``.csv`` tables to ``results/tables/``. Test CER comes from the one
+test run (#14): ``runs.csv``'s test columns and its saved predictions. A
+figure or table whose runs don't exist yet is skipped, or drawn with the points
+that do.
 """
 
 from __future__ import annotations
@@ -338,6 +341,49 @@ def table1() -> None:
     )
 
 
+def test_errors() -> None:
+    """Test S/D/I per Table 1 run and decoder (#50), from the predictions the
+    one test run (#14) saved; nothing is re-evaluated. Rates are % of target
+    characters (they add up to CER), and ``output/ref`` is predicted over target
+    length: well below 1 means the whole-session failure (missing output)."""
+    rows = []
+    for base, (label, _) in ARCHITECTURES.items():
+        for run in seeds_of(load_runs(), base):
+            for decoder in ("greedy", "beam"):
+                path = RESULTS / "preds" / f"{run['exp_id']}_test_ctc_{decoder}.json"
+                if not path.exists():
+                    continue
+                sessions = json.loads(path.read_text(encoding="utf-8"))["sessions"]
+                pairs = [
+                    (r["prediction"], r["target"]) for s in sessions.values() for r in s
+                ]
+                summary = summarize(pairs)
+                rows.append(
+                    {
+                        "exp_id": run["exp_id"],
+                        "Model": label,
+                        "Decoder": decoder,
+                        "Test CER (%)": round(summary.cer, 2),
+                        "Sub (%)": round(summary.rate(SUB), 2),
+                        "Del (%)": round(summary.rate(DEL), 2),
+                        "Ins (%)": round(summary.rate(INS), 2),
+                        "output/ref": round(
+                            sum(len(p) for p, _ in pairs)
+                            / sum(len(t) for _, t in pairs),
+                            3,
+                        ),
+                    }
+                )
+    if not rows:
+        print("  no test predictions yet, skipped")
+        return
+    TABLES.mkdir(parents=True, exist_ok=True)
+    df = pd.DataFrame(rows)
+    df.to_csv(TABLES / "test_errors.csv", index=False, encoding="utf-8")
+    print("  results/tables/test_errors.csv")
+    print(df.to_string(index=False))
+
+
 # --- Fig 1 -----------------------------------------------------------------
 
 
@@ -645,6 +691,7 @@ OUTPUTS: dict[str, Callable[[], None]] = {
     "fig3": fig3,
     "fig4": fig4,
     "table2": table2,
+    "test_errors": test_errors,
 }
 
 
