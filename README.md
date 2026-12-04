@@ -142,6 +142,96 @@ Substitutions and deletions count toward the hand of the target character; inser
 toward the hand of the predicted character. A group's CER is its errors over its number
 of target characters.
 
+## Reproducing the report
+
+Every result in the report comes from `results/runs.csv` and the files next to it in
+`results/`. This section gives the command behind each one. The `config_overrides`
+column of `runs.csv` and `hydra_configs/overrides.yaml` in each run folder record the
+exact overrides of every run.
+
+### Training (Exps A–D)
+
+Every training run is the baseline command with a different `exp_id` and extra
+overrides:
+
+```shell
+python -m emg2qwerty.train user=single_user trainer.accelerator=gpu trainer.devices=1 \
+  trainer.max_epochs=40 test=False exp_id=<exp_id> <overrides>
+```
+
+`test=False` stops `train.py` from evaluating the test split at the end (#14).
+`trainer.accelerator=gpu trainer.devices=1` is also the default in `config/base.yaml`.
+
+| Exp | `exp_id` | `<overrides>` |
+|---|---|---|
+| A0 TDS | `A0` | (none) |
+| A1 BiLSTM | `A1-bilstm` | `model=lstm optimizer.lr=1e-3` |
+| A1 LSTM (uni.) | `A1u-lstm` | `model=lstm module.bidirectional=false module.hidden_size=440 optimizer.lr=1e-3` |
+| A1 LR sweep (20 epochs) | `A1-lr1e-3`, `A1-lr3e-4`, `A1-lr1e-4` | `model=lstm optimizer.lr=<lr> trainer.max_epochs=20` |
+| A2 BiGRU | `A2-bigru` | `model=gru optimizer.lr=1e-3` |
+| A3 TDS+BiLSTM | `A3-tds-lstm` | `model=tds_lstm` |
+| A4 Transformer | `A4-transformer` | `model=transformer optimizer.lr=3e-4` |
+| A4 Transformer, 6 layers | `A4-6L` | `model=transformer module.encoder.num_layers=6 optimizer.lr=3e-4` |
+| A4 Transformer, ALiBi | `A4-alibi` | `model=transformer module.encoder.pos_encoding=alibi optimizer.lr=3e-4` |
+| A5 Conformer | `A5-conformer` | `model=conformer optimizer.lr=3e-4` |
+| B electrodes, TDS | `B-tds-ch8`, `B-tds-ch4`, `B-tds-ch2` | `channels=[0,2,4,6,8,10,12,14]`, `channels=[0,4,8,12]`, `channels=[0,8]` |
+| B electrodes, Conformer | `B-best-ch16`, `B-best-ch8`, `B-best-ch4`, `B-best-ch2` | `model=conformer optimizer.lr=3e-4`, plus the same `channels=` |
+| B one hand | `B-tds-left`; `B-best-left`, `B-best-right` | `hands=[left]`; `model=conformer optimizer.lr=3e-4 hands=[left]` / `[right]` |
+| B channel dropout | `B-tds-dropout`, `B-tds-dropout-r0.125` | `channel_dropout.p=0.5 channel_dropout.rate=0.5` / `0.125` |
+| C sampling rate, TDS | `C-2000`, `C-1000`, `C-500`, `C-250`, `C-125` | `sampling_rate=<Hz>` (none for 2000) |
+| C naive decimation | `C-500-naive` | `sampling_rate=500 resample.naive=true` |
+| C sampling rate, Conformer | `C-conf-<Hz>`, `C-conf-500-naive` | `model=conformer optimizer.lr=3e-4 sampling_rate=<Hz>` (plus `resample.naive=true`) |
+| C channels × rate (TDS) | `C-ch8-500`, `C-ch8-250`, `C-ch4-500`, `C-ch4-250` | `channels=[...] sampling_rate=<Hz>`, channels as in Exp B |
+| D augmentation (Conformer) | `D0` (none) | `model=conformer optimizer.lr=3e-4 band_rotation.transform.offsets=[0] temporal_jitter.max_offset=0 specaug.n_time_masks=0 specaug.n_freq_masks=0` |
+| | `D1` (default) | is `A5-conformer` |
+| | `D2` (no band rotation) | `model=conformer optimizer.lr=3e-4 band_rotation.transform.offsets=[0]` |
+| | `D3` (no SpecAugment) | `model=conformer optimizer.lr=3e-4 specaug.n_time_masks=0 specaug.n_freq_masks=0` |
+| | `D4`, `D5`, `D6` | `model=conformer optimizer.lr=3e-4` plus `channel_gain.p=1.0`, `gaussian_noise.p=1.0`, `time_stretch.p=1.0` |
+
+**Seeds.** A run without a suffix uses the default `seed: 1501`. The extra seeds add
+`seed=<seed>` and the suffix `-s<seed>` to the `exp_id`, e.g.
+`seed=1502 exp_id=A5-conformer-s1502 model=conformer optimizer.lr=3e-4`. Table 1's
+models (A0, A1-bilstm, A3-tds-lstm, A5-conformer), `B-tds-ch2` and `B-best-ch2` have
+seeds 1501–1503.
+
+### Evaluation and analysis
+
+- **Val CER and S/D/I:** `python scripts/evaluate.py --ckpt <run>/checkpoints/<best>.ckpt`
+  (see above). Beam search adds `--decoder ctc_beam`, which uses the 6-gram character LM
+  committed in `models/lm/` (`scripts/lm/build_char_lm.sh` rebuilds it).
+- **Train CER without augmentation (Table 2):** the same with `--split train`.
+- **Electrode importance and dead electrodes (Exp B):**
+  `python scripts/channel_importance.py --ckpt <ckpt>`, for `A0`, `B-best-ch16` and
+  `B-tds-dropout-r0.125`. Writes `results/channel_importance/<exp_id>.json`.
+- **Frequency-band ablation (Exp C):** `python scripts/band_ablation.py --ckpt <ckpt>`,
+  for `C-2000`, `C-1000`, `C-500` and `C-conf-1000`. Writes
+  `results/tables/band_ablation_<exp_id>.csv`.
+
+### The test run (#14)
+
+The test set was evaluated once, on 2026-12-02, for the 53 checkpoints frozen with
+`scripts/freeze_checkpoints.py` (#49). **Don't run it again.** For the record:
+
+```shell
+TEST_MODE=whole DECODERS="ctc_greedy ctc_beam" scripts/run_test.sh --final-test <Table 1 exp_ids>
+TEST_MODE=whole DECODERS=ctc_greedy scripts/run_test.sh --final-test <the other exp_ids>
+```
+
+It filled `runs.csv`'s `test_cer_greedy` / `test_cer_beam` and saved
+`results/preds/<exp_id>_test_ctc_<decoder>.json` and the confusion matrices.
+`scripts/run_test.sh --dry-run` runs the same pipeline on val without logging anything.
+
+### Figures and tables
+
+```shell
+python scripts/make_figures.py        # Table 1, Fig 1-4, Table 2, test_errors.csv
+python scripts/make_table2.py         # Table 2 (Exp D) as CSV / Markdown
+```
+
+`make_figures.py` reads only committed files, so it runs without data or checkpoints.
+`--export-curves` first rewrites `results/curves/<exp_id>.csv` from this machine's
+TensorBoard logs.
+
 # emg2qwerty
 [ [`Paper`](https://arxiv.org/abs/2410.20081) ] [ [`Dataset`](https://fb-ctrl-oss.s3.amazonaws.com/emg2qwerty/emg2qwerty-data-2021-08.tar.gz) ] [ [`Blog`](https://ai.meta.com/blog/open-sourcing-surface-electromyography-datasets-neurips-2024/) ] [ [`BibTeX`](#citing-emg2qwerty) ]
 
