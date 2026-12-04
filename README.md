@@ -59,10 +59,11 @@ _Last updated 2/13/2025_
    pinned Python 3.10 one aren't guaranteed to be identical.
 3. **Smoke test** (1 epoch; should finish and write `logs/<date>/<time>_smoke/checkpoints/`):
    ```shell
-   python -m emg2qwerty.train user=single_user trainer.accelerator=gpu trainer.devices=1 trainer.max_epochs=1 exp_id=smoke
+   python -m emg2qwerty.train user=single_user trainer.accelerator=gpu trainer.devices=1 trainer.max_epochs=1 test=False exp_id=smoke
    ```
-   Its CER stays near 100%: that's expected. The LR warms up over 10 epochs
-   (`warmup_epochs: 10`), so after 1 epoch the model has barely trained.
+   Its CER is meaningless, and can be far above 100% (1358% in the #41 fresh-clone
+   test): the untrained model emits many extra characters. That's expected. The LR warms
+   up over 10 epochs (`warmup_epochs: 10`), so after 1 epoch the model has barely trained.
 4. **Full baseline** (40 epochs; `config/base.yaml` defaults to 150). Run it in `tmux`
    on a VM so it survives a disconnect:
    ```shell
