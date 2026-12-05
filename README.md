@@ -166,6 +166,7 @@ python -m emg2qwerty.train user=single_user trainer.accelerator=gpu trainer.devi
 | Exp | `exp_id` | `<overrides>` |
 |---|---|---|
 | A0 TDS | `A0` | (none) |
+| A0 TDS on a T4 (timing) | `A0-t4` | (none) |
 | A1 BiLSTM | `A1-bilstm` | `model=lstm optimizer.lr=1e-3` |
 | A1 LSTM (uni.) | `A1u-lstm` | `model=lstm module.bidirectional=false module.hidden_size=440 optimizer.lr=1e-3` |
 | A1 LR sweep (20 epochs) | `A1-lr1e-3`, `A1-lr3e-4`, `A1-lr1e-4` | `model=lstm optimizer.lr=<lr> trainer.max_epochs=20` |
