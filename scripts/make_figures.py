@@ -345,10 +345,12 @@ def test_errors() -> None:
     """Test S/D/I per Table 1 run and decoder (#50), from the predictions the
     one test run (#14) saved; nothing is re-evaluated. Rates are % of target
     characters (they add up to CER), and ``output/ref`` is predicted over target
-    length: well below 1 means the whole-session failure (missing output)."""
+    length: far below 1 (as for the Transformers) means the whole-session
+    failure (missing output); TDS sits near 0.96 on its own."""
+    runs = load_runs()
     rows = []
     for base, (label, _) in ARCHITECTURES.items():
-        for run in seeds_of(load_runs(), base):
+        for run in seeds_of(runs, base):
             for decoder in ("greedy", "beam"):
                 path = RESULTS / "preds" / f"{run['exp_id']}_test_ctc_{decoder}.json"
                 if not path.exists():
