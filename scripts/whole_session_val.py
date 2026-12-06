@@ -26,7 +26,13 @@ from omegaconf import DictConfig
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from emg2qwerty.error_analysis import ERROR_TYPES, ErrorSummary, summarize  # noqa: E402
-from evaluate import decoder_config, load_run_config, predict, REPO  # noqa: E402
+from evaluate import (  # noqa: E402
+    decoder_config,
+    find_run_dir,
+    load_run_config,
+    predict,
+    REPO,
+)
 
 TABLE = REPO / "results" / "tables" / "whole_session_val.csv"
 
@@ -54,7 +60,7 @@ def main() -> None:
     args = p.parse_args()
 
     ckpt = args.ckpt.resolve()
-    cfg, _ = load_run_config(ckpt.parent.parent)
+    cfg, _ = load_run_config(find_run_dir(ckpt))
     exp_id = cfg.get("exp_id")
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     module = get_class(cfg.module._target_).load_from_checkpoint(
