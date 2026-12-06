@@ -1,18 +1,21 @@
-\begin{table}
-\caption{Architecture comparison (40 epochs, greedy CTC decoding). Val CER is mean $\pm$ std over seeds; s/epoch only compares on the same GPU.}
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\caption{Architecture comparison (40 epochs). CER is mean $\pm$ std over three seeds where a std is shown, otherwise one seed; test CER with greedy and with language-model beam-search decoding. Val CER is decoded on 4\,s windows and test CER on whole sessions, so the two are not directly comparable: on the validation session, whole-session decoding changes CER by at most 1.4 points for the TDS, BiLSTM, TDS+BiLSTM and Conformer models of this table that were checked, but both Transformers output nothing on whole sessions (100\%, also on validation), so their test CER reflects that failure, not accuracy. s/epoch on an RTX 3070 Ti; $^\dagger$ on a Tesla T4, not comparable. S/D/I: substitutions / deletions / insertions as \% of all val errors.}
 \label{tab:table1_architectures}
-\begin{tabular}{llllll}
+\begin{tabular}{lllllll}
 \toprule
-Model & Params (M) & s/epoch (GPU) & Val CER (\%) & Test CER (\%) & S / D / I (\% of errors) \\
+Model & Params (M) & s/epoch & Val CER (\%) & Test greedy (\%) & Test beam (\%) & S/D/I (\%) \\
 \midrule
-TDS & 5.29 & 28 (RTX 3070 Ti) & 22.43 $\pm$ 0.56 (n=3) & TBD & 60/31/9 \\
-BiLSTM & 5.71 & 36 (RTX 3070 Ti) & 19.07 $\pm$ 1.02 (n=3) & TBD & 67/20/13 \\
-LSTM (uni.) & 5.68 & 26 (RTX 3070 Ti) & 37.44 (n=1) & TBD & 64/25/12 \\
-BiGRU & 5.58 & 43 (RTX 3070 Ti) & 20.29 (n=1) & TBD & 63/24/12 \\
-TDS+BiLSTM & 5.34 & 33 (RTX 3070 Ti) & 18.74 $\pm$ 0.32 (n=3) & TBD & 67/19/13 \\
-Transformer & 3.79 & 50 (Tesla T4) & 37.15 (n=1) & TBD & 33/63/4 \\
-Transformer 6L & 5.37 & 67 (Tesla T4) & 29.02 (n=1) & TBD & 47/45/8 \\
-Conformer & 6.72 & 37 (RTX 3070 Ti) & 15.39 $\pm$ 0.33 (n=3) & TBD & 62/21/17 \\
+TDS & 5.29 & 28 & 22.43 $\pm$ 0.56 & 24.16 $\pm$ 0.52 & 11.40 $\pm$ 0.43 & 60/31/9 \\
+BiLSTM & 5.71 & 36 & 19.07 $\pm$ 1.02 & 20.25 $\pm$ 0.83 & 10.01 $\pm$ 0.84 & 67/20/13 \\
+LSTM (uni.) & 5.68 & 26 & 37.44 & 37.07 & 28.10 & 64/25/12 \\
+BiGRU & 5.58 & 43 & 20.29 & 19.60 & 10.27 & 63/24/12 \\
+TDS+BiLSTM & 5.34 & 33 & 18.74 $\pm$ 0.32 & 19.54 $\pm$ 0.25 & 9.43 $\pm$ 0.05 & 67/19/13 \\
+Transformer & 3.79 & 50$^\dagger$ & 37.15 & 100.00 & 99.98 & 33/63/4 \\
+Transformer 6L & 5.37 & 67$^\dagger$ & 29.02 & 100.00 & 100.00 & 47/45/8 \\
+Conformer & 6.72 & 37 & 15.39 $\pm$ 0.33 & 20.73 $\pm$ 2.14 & 10.16 $\pm$ 1.25 & 62/21/17 \\
 \bottomrule
 \end{tabular}
 \end{table}

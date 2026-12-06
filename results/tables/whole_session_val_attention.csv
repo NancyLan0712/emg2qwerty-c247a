@@ -1,0 +1,11 @@
+exp_id,windowed_val_cer,whole_session_val_cer,delta,note
+A4-transformer,37.15,100.00,+62.85,"all deletions; scripts/whole_session_val.py from #54, run 2026-12-02 after the test"
+A4-6L,29.02,100.00,+70.98,all deletions
+B-best-ch4,22.31,87.60,+65.29,Conformer; 86.94 deletions
+C-conf-250,21.75,76.68,+54.93,Conformer; 74.43 deletions
+C-conf-500-naive,17.90,61.07,+43.17,Conformer; 57.25 deletions
+A5-conformer,15.18,15.52,+0.34,
+A5-conformer-s1503,15.77,17.13,+1.36,
+B-best-ch16,15.75,15.36,-0.39,
+A5-conformer-s1502,15.20,14.52,-0.67,checked 2026-12-03 after the #60 reviews
+A3-tds-lstm-s1502,18.39,17.31,-1.08,TDS+BiLSTM for comparison

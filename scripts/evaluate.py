@@ -3,13 +3,17 @@ confusion matrix, and a row in results/runs.csv.
 
     python scripts/evaluate.py --ckpt logs/<date>/<time>_A0/checkpoints/<best>.ckpt
 
-Reads the run's own config (``<run>/hydra_configs/``), so it works for any model
-trained with ``emg2qwerty.train``. The val split uses the same windows as
+Reads the run's own config (``hydra_configs/`` next to the checkpoint, or in the
+run folder above ``checkpoints/``), so it works for any model trained with
+``emg2qwerty.train``. The val split uses the same windows as
 validation during training, so the CER should match the logged ``val/CER``.
 The train split (for the train/val gap of Exp D) uses the val windows and the
 val transforms, so no augmentation; its CER goes in the predictions file, not
 runs.csv. The test split is only for the one final evaluation (#14) and needs
-``--final-test``.
+``--final-test`` and ``--test-mode`` (whole sessions or val-style windows,
+#33). Its CER goes in runs.csv's ``test_cer_greedy`` or ``test_cer_beam``
+column, by decoder, and nothing else in the row changes. ``scripts/run_test.sh``
+runs this for every frozen checkpoint.
 """
 
 from __future__ import annotations
@@ -21,6 +25,7 @@ import subprocess
 import sys
 from datetime import date
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import torch
@@ -35,7 +40,7 @@ from emg2qwerty import transforms  # noqa: E402
 from emg2qwerty.data import LabelData, WindowedEMGDataset  # noqa: E402
 from emg2qwerty.error_analysis import ERROR_TYPES, ErrorSummary, summarize  # noqa: E402
 from emg2qwerty.hand_map import GROUPS  # noqa: E402
-from emg2qwerty.runs_log import log_run, RUNS_CSV  # noqa: E402
+from emg2qwerty.runs_log import log_run, read_runs, RUNS_CSV  # noqa: E402
 
 RESULTS = REPO / "results"
 DISPLAY = {" ": "SPACE", "⌫": "BKSP", "⏎": "ENTER", "⇧": "SHIFT"}
@@ -62,13 +67,29 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="required with --split test: the test set is evaluated once (#14)",
     )
+    p.add_argument(
+        "--test-mode",
+        choices=["whole", "windows"],
+        help="required with --split test: whole sessions one at a time, or the "
+        "val windowing (#33)",
+    )
     return p.parse_args()
+
+
+def find_run_dir(ckpt: Path) -> Path:
+    """The folder holding ``hydra_configs/``: next to the checkpoint (a frozen
+    copy in ``checkpoints/final/<exp_id>/``) or above it (a training run's
+    ``<run>/checkpoints/``)."""
+    for d in (ckpt.parent, ckpt.parent.parent):
+        if (d / "hydra_configs" / "config.yaml").exists():
+            return d
+    sys.exit(f"No hydra_configs/config.yaml next to or above {ckpt}")
 
 
 def load_run_config(run_dir: Path) -> tuple[DictConfig, list[str]]:
     cfg_dir = run_dir / "hydra_configs"
-    if not (cfg_dir / "config.yaml").exists():
-        sys.exit(f"No {cfg_dir / 'config.yaml'}: is --ckpt inside <run>/checkpoints/?")
+    if not (cfg_dir / "config.yaml").exists():  # callers may skip find_run_dir
+        sys.exit(f"No {cfg_dir / 'config.yaml'}: use find_run_dir(ckpt) for the run")
     cfg = OmegaConf.load(cfg_dir / "config.yaml")
     overrides_file = cfg_dir / "overrides.yaml"
     overrides = list(OmegaConf.load(overrides_file)) if overrides_file.exists() else []
@@ -127,6 +148,7 @@ def predict(
     data_root: Path,
     batch_size: int,
     device: torch.device,
+    test_mode: str | None = None,
 ) -> dict[str, list[dict[str, str]]]:
     """Per-session lists of {prediction, target} texts, windowed exactly like
     the datamodule does for this split."""
@@ -135,7 +157,7 @@ def predict(
     transform = transforms.Compose(
         [instantiate(t) for t in cfg.transforms[transform_split]]
     )
-    if split in ("train", "val"):
+    if split in ("train", "val") or test_mode == "windows":
         window_length = cfg.datamodule.window_length
         padding = tuple(cfg.datamodule.padding)
     else:  # test: whole sessions, one at a time (as in WindowedEMGDataModule)
@@ -233,6 +255,34 @@ def git_user() -> str | None:
     return name or None
 
 
+TEST_COLUMNS = {
+    "CTCGreedyDecoder": "test_cer_greedy",
+    "CTCBeamDecoder": "test_cer_beam",
+}
+
+
+def test_cer_already_set(exp_id: str, decoder_name: str) -> str | None:
+    """The test CER already in runs.csv for this run and decoder, if any: the
+    test set is evaluated once per checkpoint and decoder (#14)."""
+    column = TEST_COLUMNS[decoder_name]
+    row = next((r for r in read_runs() if r["exp_id"] == exp_id), None)
+    return (row or {}).get(column) or None
+
+
+def log_test_cer(exp_id: str, decoder_name: str, cer: float, no_log: bool) -> None:
+    """Fill only the test column for this decoder, so the row's training
+    details (owner, hardware, date, ...) stay as the run's owner logged them."""
+    column = TEST_COLUMNS[decoder_name]
+    if no_log:
+        return
+    if not any(r["exp_id"] == exp_id for r in read_runs()):
+        print(f"runs.csv not updated: no {exp_id} row to add {column} to.")
+        return
+    fields: dict[str, Any] = {column: cer}
+    log_run(exp_id, **fields)
+    print(f"Logged {column}={cer} for {exp_id} in {RUNS_CSV.relative_to(REPO)}")
+
+
 def main() -> None:
     args = parse_args()
     if args.split == "test" and not args.final_test:
@@ -240,9 +290,11 @@ def main() -> None:
             "The test set is evaluated once, at the end (#14). "
             "Pass --final-test if this is that run."
         )
+    if args.split == "test" and args.test_mode is None:
+        sys.exit("--split test needs --test-mode whole or windows (#33).")
 
     ckpt = args.ckpt.resolve()
-    run_dir = ckpt.parent.parent
+    run_dir = find_run_dir(ckpt)
     cfg, overrides = load_run_config(run_dir)
     exp_id = args.exp_id or cfg.get("exp_id")
     if not exp_id or exp_id == "unnamed":
@@ -250,13 +302,18 @@ def main() -> None:
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     dec_cfg = decoder_config(cfg, args.decoder)
+    decoder_name = dec_cfg._target_.rsplit(".", 1)[-1]
+    if args.split == "test" and (done := test_cer_already_set(exp_id, decoder_name)):
+        sys.exit(
+            f"{exp_id} already has {TEST_COLUMNS[decoder_name]}={done} in runs.csv; "
+            "the test set is evaluated once (#14)."
+        )
     module_cls = get_class(cfg.module._target_)
     module = module_cls.load_from_checkpoint(
         str(ckpt), map_location=device, decoder=dec_cfg
     )
     module.to(device).eval()
     n_params = sum(p.numel() for p in module.parameters())
-    decoder_name = dec_cfg._target_.rsplit(".", 1)[-1]
 
     preds = predict(
         module,
@@ -265,6 +322,7 @@ def main() -> None:
         args.data_root.resolve(),
         args.batch_size or cfg.batch_size,
         device,
+        args.test_mode if args.split == "test" else None,
     )
     summary = summarize(
         (row["prediction"], row["target"]) for rows in preds.values() for row in rows
@@ -280,6 +338,7 @@ def main() -> None:
                 "split": args.split,
                 "ckpt": str(ckpt),
                 "decoder": decoder_name,
+                "test_mode": args.test_mode if args.split == "test" else None,
                 "cer": round(summary.cer, 2),
                 "sessions": preds,
             },
@@ -324,6 +383,9 @@ def main() -> None:
     if args.split == "train":
         print("runs.csv not updated: it only has val and test CER columns.")
         return
+    if args.split == "test":
+        log_test_cer(exp_id, decoder_name, round(summary.cer, 2), args.no_log)
+        return
     if args.no_log or args.decoder is not None:
         if args.decoder is not None and not args.no_log:
             print(
@@ -346,9 +408,7 @@ def main() -> None:
         owner=args.owner or git_user(),
         date=date.today().isoformat(),
     )
-    fields["best_val_cer" if args.split == "val" else "test_cer"] = round(
-        summary.cer, 2
-    )
+    fields["best_val_cer"] = round(summary.cer, 2)
     log_run(exp_id, **fields)
     print(f"Logged {exp_id} in {RUNS_CSV.relative_to(REPO)}")
 

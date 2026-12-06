@@ -11,6 +11,8 @@ Sources:
   ``<exp_id>-s<seed>`` (e.g. ``A5-conformer-s1502``); the row without a suffix
   is the seed-1501 run. Every number is mean ± std over the seeds found.
 - ``results/preds/<exp_id>_val.json``: S/D/I shares (Table 1).
+- ``results/preds/<exp_id>_test_ctc_<decoder>.json``: test S/D/I
+  (``test_errors.csv``), saved by the one test run (#14).
 - ``results/preds/<exp_id>_train.json``: Table 2's train CER, measured without
   augmentation (``scripts/evaluate.py --split train``, #11).
 - ``results/curves/<exp_id>.csv``: train and val CER per epoch (Fig 1, and
@@ -21,9 +23,10 @@ Sources:
 - ``results/channel_importance/<exp_id>.json`` (Fig 3).
 
 Writes PDF (for LaTeX) and PNG (for previews) to ``results/figs/`` and
-``.tex`` / ``.csv`` tables to ``results/tables/``. Test CER is never read:
-it stays "TBD" until #14. A figure or table whose runs don't exist yet is
-skipped, or drawn with the points that do.
+``.tex`` / ``.csv`` tables to ``results/tables/``. Test CER comes from the one
+test run (#14): ``runs.csv``'s test columns and its saved predictions. A
+figure or table whose runs don't exist yet is skipped, or drawn with the points
+that do.
 """
 
 from __future__ import annotations
@@ -101,9 +104,38 @@ def seeds_of(runs: dict[str, dict[str, str]], base: str) -> list[dict[str, str]]
     return [r for r in rows if r["best_val_cer"]]
 
 
-def cer_stats(runs, base: str) -> tuple[float, float, int] | None:
-    """Mean, sample std (0 for a single run) and number of seeds."""
-    cers = [float(r["best_val_cer"]) for r in seeds_of(runs, base)]
+# Test CER columns of runs.csv (#14, #34). Older files have one ``test_cer``
+# column, which holds greedy decoding.
+TEST_GREEDY = ("test_cer_greedy", "test_cer")
+TEST_BEAM = ("test_cer_beam",)
+# Table 1's caption: val is decoded on 4 s windows, the one test run (#14) on
+# whole sessions. On whole val sessions, CER moved by -1.29 to +1.36 points for
+# the TDS, BiLSTM, TDS+BiLSTM and Conformer runs checked (#33, #54; A0, A1-bilstm,
+# A3 and all three A5 seeds), but both Transformers output nothing (100%, all
+# deletions; results/tables/whole_session_val_attention.csv), so their test CER
+# measures that failure, not accuracy. Some Exp B/C Conformers fail too, so the
+# caption names only this table's models.
+TEST_VS_VAL_NOTE = (
+    "Val CER is decoded on 4\\,s windows and test CER on whole sessions, so the "
+    "two are not directly comparable: on the validation session, whole-session "
+    "decoding changes CER by at most 1.4 points for the TDS, BiLSTM, TDS+BiLSTM "
+    "and Conformer models of this table that were checked, but both Transformers "
+    "output nothing on whole sessions (100\\%, also on validation), so their test "
+    "CER reflects that failure, not accuracy."
+)
+
+
+def cer_value(row: dict[str, str], columns: tuple[str, ...]) -> str:
+    """The first non-empty value among ``columns`` (``""`` if none)."""
+    return next((row[c] for c in columns if row.get(c)), "")
+
+
+def cer_stats(
+    runs, base: str, columns: tuple[str, ...] = ("best_val_cer",)
+) -> tuple[float, float, int] | None:
+    """Mean, sample std (0 for a single run) and number of seeds, over the
+    seeds that have a value in ``columns`` (val CER by default)."""
+    cers = [float(v) for r in seeds_of(runs, base) if (v := cer_value(r, columns))]
     if not cers:
         return None
     std = statistics.stdev(cers) if len(cers) > 1 else 0.0
@@ -115,6 +147,16 @@ def fmt(stats: tuple[float, float, int] | None) -> str:
         return "–"
     mean, std, n = stats
     return f"{mean:.2f} ± {std:.2f} (n={n})" if n > 1 else f"{mean:.2f} (n=1)"
+
+
+def fmt_short(stats: tuple[float, float, int] | None, n_val: int, missing: str) -> str:
+    """Table 1's compact form: mean ± std, or the value for one seed. The seed
+    count is in the caption, so it shows only when it differs from val's."""
+    if stats is None:
+        return missing
+    mean, std, n = stats
+    text = f"{mean:.2f} ± {std:.2f}" if n > 1 else f"{mean:.2f}"
+    return text if n == n_val else f"{text} (n={n})"
 
 
 def save(fig: plt.Figure, name: str) -> None:
@@ -134,6 +176,7 @@ LATEX_ESCAPES = [
     ("_", r"\_"),
     ("±", r"$\pm$"),
     ("Δ", r"$\Delta$"),
+    ("†", r"$^\dagger$"),
 ]
 
 
@@ -146,16 +189,32 @@ def latex_text(value: object) -> object:
     return value
 
 
-def save_table(df: pd.DataFrame, name: str, caption: str) -> None:
+# Inserted after \begin{table}: centered, one size smaller and with narrower
+# column gaps, so a six-column table fits the NeurIPS text width (5.5 in).
+TABLE_LAYOUT = "\\centering\n\\small\n\\setlength{\\tabcolsep}{4pt}\n"
+
+
+def save_table(
+    df: pd.DataFrame, name: str, caption: str, column_format: str | None = None
+) -> None:
     """Write ``df`` as CSV and as a LaTeX table. Headers and cells are escaped
-    here; ``caption`` is LaTeX already and is written as given."""
+    here; ``caption`` is LaTeX already and is written as given.
+    ``column_format`` (e.g. ``"lp{4cm}l"``) lets a long text column wrap."""
     TABLES.mkdir(parents=True, exist_ok=True)
     df.to_csv(TABLES / f"{name}.csv", index=False, encoding="utf-8")
     # Series.map per column: DataFrame.map needs pandas >= 2.1, and
     # environment.yml (CI) pins 2.0.3.
     tex = df.rename(columns=latex_text).apply(lambda col: col.map(latex_text))
     latex = tex.to_latex(
-        index=False, escape=False, caption=caption, label=f"tab:{name}"
+        index=False,
+        escape=False,
+        caption=caption,
+        label=f"tab:{name}",
+        position="t",
+        column_format=column_format,
+    )
+    latex = latex.replace(
+        "\\begin{table}[t]\n", "\\begin{table}[t]\n" + TABLE_LAYOUT, 1
     )
     (TABLES / f"{name}.tex").write_text(latex, encoding="utf-8")
     print(f"  results/tables/{name}.tex (+ .csv)")
@@ -234,6 +293,8 @@ def fastest_on(seeds: list[dict[str, str]], gpu: str) -> dict[str, str]:
 
 def table1() -> None:
     runs = load_runs()
+    ref_gpu = runs["A0"]["hardware"] if "A0" in runs else ""
+    other_gpus: set[str] = set()
     rows = []
     for base, (label, _) in ARCHITECTURES.items():
         seeds = seeds_of(runs, base)
@@ -241,26 +302,88 @@ def table1() -> None:
             continue
         sdi = sdi_shares([r["exp_id"] for r in seeds])
         first = runs.get(base, seeds[0])
-        timing = fastest_on(seeds, runs["A0"]["hardware"] if "A0" in runs else "")
+        timing = fastest_on(seeds, ref_gpu)
+        mark = ""
+        if timing["hardware"] != ref_gpu:
+            mark = "†"
+            other_gpus.add(short_gpu(timing["hardware"]))
+        val = cer_stats(runs, base)
+        n_val = val[2] if val else 0
         rows.append(
             {
                 "Model": label,
                 "Params (M)": f"{int(first['n_params']) / 1e6:.2f}",
-                "s/epoch (GPU)": f"{float(timing['sec_per_epoch']):.0f} "
-                f"({short_gpu(timing['hardware'])})",
-                "Val CER (%)": fmt(cer_stats(runs, base)),
-                "Test CER (%)": "TBD",
-                "S / D / I (% of errors)": (
-                    "/".join(f"{x:.0f}" for x in sdi) if sdi else "–"
+                "s/epoch": f"{float(timing['sec_per_epoch']):.0f}{mark}",
+                "Val CER (%)": fmt_short(val, n_val, "–"),
+                "Test greedy (%)": fmt_short(
+                    cer_stats(runs, base, TEST_GREEDY), n_val, "TBD"
                 ),
+                "Test beam (%)": fmt_short(
+                    cer_stats(runs, base, TEST_BEAM), n_val, "TBD"
+                ),
+                "S/D/I (%)": ("/".join(f"{x:.0f}" for x in sdi) if sdi else "–"),
             }
+        )
+    timing_note = f"s/epoch on an {short_gpu(ref_gpu)}" if ref_gpu else "s/epoch"
+    if other_gpus:
+        timing_note += (
+            f"; $^\\dagger$ on a {', '.join(sorted(other_gpus))}, not comparable"
         )
     save_table(
         pd.DataFrame(rows),
         "table1_architectures",
-        "Architecture comparison (40 epochs, greedy CTC decoding). Val CER is "
-        "mean $\\pm$ std over seeds; s/epoch only compares on the same GPU.",
+        "Architecture comparison (40 epochs). CER is mean $\\pm$ std over three "
+        "seeds where a std is shown, otherwise one seed; test CER with greedy and "
+        "with language-model beam-search decoding. "
+        f"{TEST_VS_VAL_NOTE} "
+        f"{timing_note}. "
+        "S/D/I: substitutions / deletions / insertions as \\% of all val errors.",
     )
+
+
+def test_errors() -> None:
+    """Test S/D/I per Table 1 run and decoder (#50), from the predictions the
+    one test run (#14) saved; nothing is re-evaluated. Rates are % of target
+    characters (they add up to CER), and ``output/ref`` is predicted over target
+    length: far below 1 (as for the Transformers) means the whole-session
+    failure (missing output); TDS sits near 0.96 on its own."""
+    runs = load_runs()
+    rows = []
+    for base, (label, _) in ARCHITECTURES.items():
+        for run in seeds_of(runs, base):
+            for decoder in ("greedy", "beam"):
+                path = RESULTS / "preds" / f"{run['exp_id']}_test_ctc_{decoder}.json"
+                if not path.exists():
+                    continue
+                sessions = json.loads(path.read_text(encoding="utf-8"))["sessions"]
+                pairs = [
+                    (r["prediction"], r["target"]) for s in sessions.values() for r in s
+                ]
+                summary = summarize(pairs)
+                rows.append(
+                    {
+                        "exp_id": run["exp_id"],
+                        "Model": label,
+                        "Decoder": decoder,
+                        "Test CER (%)": round(summary.cer, 2),
+                        "Sub (%)": round(summary.rate(SUB), 2),
+                        "Del (%)": round(summary.rate(DEL), 2),
+                        "Ins (%)": round(summary.rate(INS), 2),
+                        "output/ref": round(
+                            sum(len(p) for p, _ in pairs)
+                            / sum(len(t) for _, t in pairs),
+                            3,
+                        ),
+                    }
+                )
+    if not rows:
+        print("  no test predictions yet, skipped")
+        return
+    TABLES.mkdir(parents=True, exist_ok=True)
+    df = pd.DataFrame(rows)
+    df.to_csv(TABLES / "test_errors.csv", index=False, encoding="utf-8")
+    print("  results/tables/test_errors.csv")
+    print(df.to_string(index=False))
 
 
 # --- Fig 1 -----------------------------------------------------------------
@@ -394,67 +517,97 @@ def fig3(mode: str = "mean") -> None:
 
 # --- Fig 4 -----------------------------------------------------------------
 
+# Exp C series: label -> (exp_id prefix, 2000 Hz fallback run, colour)
+SAMPLING_RATE_MODELS = {
+    "TDS": ("C-", "A0", TDS_COLOR),
+    "Conformer": ("C-conf-", "A5-conformer", BEST_COLOR),
+}
 
-def sampling_rate_runs(runs) -> tuple[dict[int, str], dict[int, str]]:
-    """Exp C runs by sampling rate: ``C-<rate>`` / ``C-fs<rate>`` (anti-aliased)
-    and ``C-<rate>-naive`` (plain decimation). 2000 Hz is ``C-2000`` or A0."""
+
+def sampling_rate_runs(
+    runs, prefix: str = "C-", fallback: str = "A0"
+) -> tuple[dict[int, str], dict[int, str]]:
+    """Exp C runs of one model by sampling rate: ``<prefix><rate>`` /
+    ``<prefix>fs<rate>`` (anti-aliased) and ``<prefix><rate>-naive`` (plain
+    decimation), e.g. ``C-500`` for TDS and ``C-conf-500`` for the Conformer.
+    2000 Hz falls back to the Exp A run (A0 / A5-conformer)."""
     clean: dict[int, str] = {}
     naive: dict[int, str] = {}
+    pattern = re.escape(prefix) + r"(?:fs)?(\d+)(-naive)?"
     for exp_id in runs:
-        m = re.fullmatch(r"C-(?:fs)?(\d+)(-naive)?", exp_id)
+        m = re.fullmatch(pattern, exp_id)
         if m:
             (naive if m.group(2) else clean)[int(m.group(1))] = exp_id
-    clean.setdefault(2000, "A0")
+    clean.setdefault(2000, fallback)
     return clean, naive
 
 
 def fig4() -> None:
     runs = load_runs()
-    clean, naive = sampling_rate_runs(runs)
-    pts = sorted((f, s) for f, e in clean.items() if (s := cer_stats(runs, e)))
-    if len(pts) < 2:
-        print("  fig4: fewer than 2 Exp C sampling rates in runs.csv")
-        return
     fig, ax = plt.subplots(figsize=(3.5, 2.6))
-    ax.errorbar(
-        [f for f, _ in pts],
-        [s[0] for _, s in pts],
-        yerr=[s[1] for _, s in pts],
-        fmt="o-",
-        color=TDS_COLOR,
-        ms=4,
-        capsize=3,
-        label="TDS, anti-aliased resampling",
-    )
-    print("  TDS: " + ", ".join(f"{f} Hz {fmt(s)}" for f, s in pts))
-    for f, e in naive.items():
-        if s := cer_stats(runs, e):
-            ax.plot(f, s[0], "x", color="k", ms=7, label=f"naive decimation ({f} Hz)")
+    rates: set[int] = set()
+    for name, (prefix, fallback, color) in SAMPLING_RATE_MODELS.items():
+        clean, naive = sampling_rate_runs(runs, prefix, fallback)
+        pts = sorted((f, s) for f, e in clean.items() if (s := cer_stats(runs, e)))
+        if len(pts) < 2:
+            print(f"  fig4: fewer than 2 sampling rates for {name} in runs.csv")
+            continue
+        rates.update(f for f, _ in pts)
+        ax.errorbar(
+            [f for f, _ in pts],
+            [s[0] for _, s in pts],
+            yerr=[s[1] for _, s in pts],
+            fmt="o-",
+            color=color,
+            ms=4,
+            capsize=3,
+            label=f"{name}, anti-aliased",
+        )
+        print(f"  {name}: " + ", ".join(f"{f} Hz {fmt(s)}" for f, s in pts))
+        for f, e in naive.items():
+            if s := cer_stats(runs, e):
+                ax.plot(
+                    f,
+                    s[0],
+                    "o",
+                    mfc="none",
+                    color=color,
+                    ms=7,
+                    label=f"{name}, naive ({f} Hz)",
+                )
+    if not rates:
+        plt.close(fig)
+        return
     ax.axvline(900, ls="--", color="gray", lw=0.8, label="2 × 450 Hz")
     ax.set_xscale("log", base=2)
-    rates = [f for f, _ in pts]
-    ax.set_xticks(rates, [str(f) for f in rates])
+    ticks = sorted(rates)
+    ax.set_xticks(ticks, [str(f) for f in ticks])
     ax.minorticks_off()
     ax.set_xlabel("sampling rate (Hz)")
     ax.set_ylabel("val CER (%)")
     ax.set_ylim(0, 1.25 * ax.get_ylim()[1])
     ax.grid(alpha=0.3)
-    ax.legend(fontsize=7)
+    top = ax.secondary_xaxis("top", functions=(lambda x: x / 2, lambda x: x * 2))
+    top.set_xticks([f / 2 for f in ticks], [f"{f / 2:g}" for f in ticks])
+    top.minorticks_off()
+    top.set_xlabel("Nyquist frequency (Hz)", fontsize=8)
+    ax.legend(fontsize=6.5, loc="upper right")
     save(fig, "fig4_cer_vs_sampling_rate")
 
 
 # --- Table 2 ---------------------------------------------------------------
 
 
-# Short labels for Table 2 (the runs.csv descriptions are too long for a table).
+# Short labels for Table 2 (the runs.csv descriptions are too long for a table),
+# short enough to keep every row on one line; the caption says what "default" is.
 AUGMENTATIONS = {
-    "D0": "none (no rotation, jitter or SpecAugment)",
-    "D1": "default: band rotation + temporal jitter + SpecAugment",
+    "D0": "none",
+    "D1": "default (rotation, jitter, SpecAugment)",
     "D2": "D1 without band rotation",
     "D3": "D1 without SpecAugment",
-    "D4": "D1 + channel gain 0.8-1.2",
-    "D5": "D1 + Gaussian noise, SNR 20-30 dB",
-    "D6": "D1 + time stretch 0.9-1.1x",
+    "D4": "D1 + channel gain 0.8–1.2",
+    "D5": "D1 + Gaussian noise, SNR 20–30 dB",
+    "D6": "D1 + time stretch 0.9–1.1",
     "D7": "D1 + all helpful ones",
 }
 
@@ -487,9 +640,11 @@ def table2() -> None:
         return
     d1 = cer_stats(runs, "D1")
     rows = []
+    val_stats: list[tuple[float, float, int] | None] = []
     any_augmented = False
     for base in bases:
         val = cer_stats(runs, base)
+        val_stats.append(val)
         found = [t for r in seeds_of(runs, base) if (t := train_cer(r["exp_id"]))]
         train = [cer for cer, _ in found]
         augmented = not all(clean for _, clean in found)
@@ -504,7 +659,7 @@ def table2() -> None:
                 "Train CER (%)": (
                     f"{train_mean:.2f}{mark}" if train_mean is not None else "–"
                 ),
-                "Val CER (%)": fmt(val),
+                "Val CER (%)": "",  # filled in below
                 "Gap": (
                     f"{val[0] - train_mean:.2f}{mark}"
                     if val and train_mean is not None
@@ -513,9 +668,15 @@ def table2() -> None:
                 "Δ vs D1": f"{val[0] - d1[0]:+.2f}" if val and d1 else "–",
             }
         )
+    # One seed per variant so far: say so once in the caption, not in each cell.
+    single_seed = all(s is None or s[2] == 1 for s in val_stats)
+    for r, stats in zip(rows, val_stats):
+        r["Val CER (%)"] = f"{stats[0]:.2f}" if single_seed and stats else fmt(stats)
     caption = (
-        "Augmentation ablation (Conformer, 40 epochs). Train CER is measured on "
-        "the train split without augmentation; gap = val $-$ train."
+        "Augmentation ablation (Conformer, 40 epochs"
+        + (", one seed per variant" if single_seed else "")
+        + "). Default: band rotation, temporal jitter and SpecAugment. Train CER "
+        "is measured on the train split without augmentation; gap = val $-$ train."
     )
     if any_augmented:
         caption += (
@@ -532,6 +693,7 @@ OUTPUTS: dict[str, Callable[[], None]] = {
     "fig3": fig3,
     "fig4": fig4,
     "table2": table2,
+    "test_errors": test_errors,
 }
 
 
